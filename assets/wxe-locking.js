@@ -198,7 +198,7 @@
      */
     createLockSVG(cssClass, size, strokeWidth) {
       const div = document.createElement("div");
-      div.innerHTML = '<svg class="' + cssClass + '" xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+      div.innerHTML = '<svg class="' + cssClass + '" xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
       return div.firstElementChild;
     },
 
@@ -256,6 +256,7 @@
 
       const tip = document.createElement("div");
       tip.className = "wxe-tooltip wxe-lock-tooltip";
+      tip.setAttribute("role", "tooltip");
       tip.textContent = this.unlockMsg;
       tip.style.position = "fixed";
       tip.style.zIndex = "9999";
@@ -309,20 +310,55 @@
     },
 
     /**
-     * Make a locked element clickable to open the license popup.
-     * Adds hover tooltip + pointer cursor + click handler.
+     * Make a locked element clickable and keyboard-accessible to open the license popup.
+     * Adds hover/focus tooltip + pointer cursor + click and keyboard handlers.
      */
     makeClickable(el, tooltipMsg) {
+      if (el.dataset.wxeLockBound === "1") return;
+      el.dataset.wxeLockBound = "1";
       el.style.pointerEvents = "auto";
       el.style.cursor = "pointer";
-      el.addEventListener("mouseenter", () => this.showTooltip(el, tooltipMsg));
-      el.addEventListener("mouseleave", () => this.hideTooltip());
-      el.addEventListener("click", (e) => {
+
+      const isNativeInteractive = el.matches("button, a[href]");
+      if (!isNativeInteractive) {
+        if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "0");
+        if (!el.hasAttribute("role")) el.setAttribute("role", "button");
+        if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", tooltipMsg || this.unlockMsg);
+      }
+
+      const activate = (e) => {
         e.preventDefault();
         e.stopPropagation();
         this.hideTooltip();
         this.openLicensePopup();
+      };
+
+      el.addEventListener("mouseenter", () => this.showTooltip(el, tooltipMsg));
+      el.addEventListener("mouseleave", () => this.hideTooltip());
+      el.addEventListener("focus", () => {
+        if (el.matches(":focus-visible")) this.showTooltip(el, tooltipMsg);
       });
+      el.addEventListener("blur", () => this.hideTooltip());
+      el.addEventListener("click", activate);
+
+      if (!isNativeInteractive) {
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            activate(e);
+          } else if (e.key === " ") {
+            e.preventDefault();
+          } else if (e.key === "Escape") {
+            this.hideTooltip();
+          }
+        });
+        el.addEventListener("keyup", (e) => {
+          if (e.key === " ") activate(e);
+        });
+      } else {
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") this.hideTooltip();
+        });
+      }
     },
 
     /**

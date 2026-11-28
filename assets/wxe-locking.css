@@ -13,7 +13,7 @@
     pointer-events: auto;
 }
 
-.wxe-search-toggle--locked:hover svg.wxe-search-toggle-magnifier {
+.wxe-search-toggle--locked:is(:hover, :focus-visible) svg.wxe-search-toggle-magnifier {
     display: none;
 }
 
@@ -21,7 +21,7 @@
     display: none;
 }
 
-.wxe-search-toggle--locked:hover svg.wxe-search-toggle-lock {
+.wxe-search-toggle--locked:is(:hover, :focus-visible) svg.wxe-search-toggle-lock {
     display: inline-flex;
     color: var(--wxe-text-color-muted);
 }
@@ -80,11 +80,11 @@
     pointer-events: none;
 }
 
-.wxe-context-chip--locked:hover .wxe-context-chip-title {
+.wxe-context-chip--locked:is(:hover, :focus-visible) .wxe-context-chip-title {
     opacity: 0;
 }
 
-.wxe-context-chip--locked:hover .wxe-context-lock {
+.wxe-context-chip--locked:is(:hover, :focus-visible) .wxe-context-lock {
     opacity: 1;
 }
 
@@ -114,11 +114,11 @@
     pointer-events: none;
 }
 
-.wxe-filter-list--locked:hover > *:not(.wxe-lock-overlay) {
+.wxe-filter-list--locked:is(:hover, :focus-visible) > *:not(.wxe-lock-overlay) {
     opacity: 0;
 }
 
-.wxe-filter-list--locked:hover .wxe-lock-overlay {
+.wxe-filter-list--locked:is(:hover, :focus-visible) .wxe-lock-overlay {
     opacity: 1;
 }
 
@@ -147,11 +147,11 @@
     pointer-events: none;
 }
 
-.wxe-sidebar-footer--locked:hover > *:not(.wxe-lock-overlay) {
+.wxe-sidebar-footer--locked:is(:hover, :focus-visible) > *:not(.wxe-lock-overlay) {
     opacity: 0;
 }
 
-.wxe-sidebar-footer--locked:hover .wxe-lock-overlay {
+.wxe-sidebar-footer--locked:is(:hover, :focus-visible) .wxe-lock-overlay {
     opacity: 1;
 }
 
@@ -191,11 +191,11 @@
     pointer-events: none;
 }
 
-.wxe-ai-settings-section--locked:hover > *:not(.wxe-lock-overlay) {
+.wxe-ai-settings-section--locked:is(:hover, :focus-visible) > *:not(.wxe-lock-overlay) {
     opacity: 0;
 }
 
-.wxe-ai-settings-section--locked:hover .wxe-lock-overlay {
+.wxe-ai-settings-section--locked:is(:hover, :focus-visible) .wxe-lock-overlay {
     opacity: 1;
 }
 
@@ -204,6 +204,7 @@
     margin: 0;
     inset: unset;
     white-space: nowrap;
+    pointer-events: none;
 }
 
 /* ── Locked state empty state ───────────────────────────────────────────── */

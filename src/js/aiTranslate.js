@@ -21,22 +21,26 @@ export function updateGlobalAiButtonState() {
   );
 
   if (hasTranslatable) {
+    const label = msg().aiTranslateVisible || 'AI Translate in view';
     btn.classList.remove('wxe-ai-btn--disabled');
     btn.disabled = false;
     btn.innerHTML = ICON_SPARKLE;
-    btn.setAttribute('data-tooltip', msg().aiTranslateVisible || 'AI Translate in view');
+    btn.setAttribute('data-tooltip', label);
+    btn.setAttribute('aria-label', label);
   } else {
+    const label = 'No content for AI translation';
     btn.classList.add('wxe-ai-btn--disabled');
     btn.disabled = true;
     btn.innerHTML = ICON_SPARKLE_OFF;
-    btn.setAttribute('data-tooltip', 'No content for AI translation');
+    btn.setAttribute('data-tooltip', label);
+    btn.setAttribute('aria-label', label);
   }
 }
 
-const ICON_SPINNER = '<svg class="wxe-spin" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
-const ICON_CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-const ICON_ERROR = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-const ICON_REDO = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
+const ICON_SPINNER = '<svg class="wxe-spin" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+const ICON_CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+const ICON_ERROR = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+const ICON_REDO = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
 
 /**
  * Find the language row DOM element for a given lang code + post/component.
@@ -70,7 +74,11 @@ function resetRow(row) {
   clearRowTimer(row);
   row.classList.remove('wxe-row--translating', 'wxe-row--success', 'wxe-row--error');
   const aiBtn = row.querySelector('.wxe-ai-btn');
-  if (aiBtn) { aiBtn.innerHTML = ICON_SPARKLE; aiBtn.setAttribute('data-tooltip', 'AI Translate'); }
+  if (aiBtn) {
+    aiBtn.innerHTML = ICON_SPARKLE;
+    aiBtn.setAttribute('data-tooltip', 'AI Translate');
+    aiBtn.setAttribute('aria-label', 'AI Translate');
+  }
 }
 
 /**
@@ -107,7 +115,12 @@ function setRowError(row, message) {
   row.classList.remove('wxe-row--translating', 'wxe-row--success');
   row.classList.add('wxe-row--error');
   const aiBtn = row.querySelector('.wxe-ai-btn');
-  if (aiBtn) { aiBtn.innerHTML = ICON_ERROR; aiBtn.setAttribute('data-tooltip', message || 'Translation failed'); }
+  if (aiBtn) {
+    const errText = message || 'Translation failed';
+    aiBtn.innerHTML = ICON_ERROR;
+    aiBtn.setAttribute('data-tooltip', errText);
+    aiBtn.setAttribute('aria-label', errText);
+  }
   rowTimers.set(row, setTimeout(() => resetRow(row), 5000));
 }
 
@@ -142,6 +155,7 @@ function enterRetranslateConfirm(aiBtn) {
   // Visual + flag.
   aiBtn.innerHTML = ICON_REDO;
   aiBtn.setAttribute('data-tooltip', 'Retranslate? Click again');
+  aiBtn.setAttribute('aria-label', 'Retranslate? Click again');
   aiBtn.setAttribute('data-retranslate', '1');
 
   // Revert after 3s if no second click.
@@ -159,6 +173,7 @@ function clearRetranslateConfirm(aiBtn) {
   retranslateTimers.delete(aiBtn);
   aiBtn.innerHTML = ICON_SPARKLE;
   aiBtn.setAttribute('data-tooltip', 'AI Translate');
+  aiBtn.setAttribute('aria-label', 'AI Translate');
   aiBtn.removeAttribute('data-retranslate');
 }
 
@@ -172,9 +187,9 @@ export async function aiTranslateSingle(langCode, postId, componentId, triggerBt
   if (!bridge) return;
 
   if (!bridge.aiConfigured) {
-    const accordion = document.getElementById('wxe-ai-settings-accordion');
-    if (accordion && accordion.getAttribute('aria-expanded') !== 'true') {
-      accordion.click();
+    const aiDetails = document.getElementById('wxe-ai-settings-section');
+    if (aiDetails && 'open' in aiDetails) {
+      aiDetails.open = true;
     }
     return;
   }
@@ -252,9 +267,9 @@ export async function aiTranslateAll(postId, componentId, triggerBtn) {
   if (!bridge) return;
 
   if (!bridge.aiConfigured) {
-    const accordion = document.getElementById('wxe-ai-settings-accordion');
-    if (accordion && accordion.getAttribute('aria-expanded') !== 'true') {
-      accordion.click();
+    const aiDetails = document.getElementById('wxe-ai-settings-section');
+    if (aiDetails && 'open' in aiDetails) {
+      aiDetails.open = true;
     }
     return;
   }

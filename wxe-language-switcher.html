@@ -15,7 +15,6 @@
         font: inherit;
         color: inherit;
         cursor: pointer;
-        anchor-name: --wxe-lang-trigger;
     }
 
     .wxe-lang__flag {
@@ -34,9 +33,12 @@
         width: 1em;
         height: auto;
         aspect-ratio: 1;
-        transition: rotate 0.2s ease;
 
-        [popovertarget]:has(+ [popover]:popover-open) & {
+        @media (prefers-reduced-motion: no-preference) {
+            transition: rotate 0.2s ease;
+        }
+
+        [popovertarget]:has(+ [popover]:is(:popover-open, .\:popover-open)) & {
             rotate: 180deg;
         }
     }
@@ -49,20 +51,15 @@
     }
 
     .wxe-lang__list-wrapper--dropdown {
-        position-anchor: --wxe-lang-trigger;
-        position-area: bottom span-right;
-        position-try-fallbacks: flip-block;
-        inset: unset;
-        top: anchor(bottom, 100%);
-        left: anchor(left, 0);
-
-        @supports not (anchor-name: --x) {
-            & {
-                position: absolute;
-                top: 100%;
-                left: 0;
-                min-width: 100%;
-            }
+        /* Uses the implicit anchor created by popovertarget (avoids global
+           anchor-name collisions when multiple switchers exist on a page).
+           Gate inset/margin inside @supports so browsers without Anchor
+           Positioning retain UA popover centering instead of stranding at (0, 0). */
+        @supports (position-area: block-end) {
+            inset: auto;
+            margin: 0;
+            position-area: block-end span-inline-end;
+            position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
         }
     }
 
@@ -119,7 +116,7 @@
     <!-- ── Dropdown Mode ── {#if !props.horizontalList} -->
 
     <!-- Trigger: loop wpmlLanguages, show active language only -->
-    <button popovertarget="wxe-lang" class="wxe-lang__button">
+    <button type="button" popovertarget="wxe-lang" class="wxe-lang__button">
         <!-- {#if !props.hideFlag && !props.buttonLabel.customButtonLabel} -->
         <img src="{item.country_flag_url}" alt="" class="wxe-lang__flag" />
         <!-- {/if} -->
@@ -133,7 +130,7 @@
         <!-- {/if} -->
 
         <!-- {#if !props.arrow.hideArrow && !props.arrow.customArrow} -->
-        <svg class="wxe-lang__arrow" xmlns="http://www.w3.org/2000/svg"
+        <svg class="wxe-lang__arrow" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 9l6 6 6-6" stroke-miterlimit="16" />
@@ -141,7 +138,7 @@
         <!-- {/if} -->
 
         <!-- {#if !props.arrow.hideArrow && props.arrow.customArrow} -->
-        <svg src="{props.arrow.arrowSvg}" class="wxe-lang__arrow" />
+        <svg src="{props.arrow.arrowSvg}" class="wxe-lang__arrow" aria-hidden="true" />
         <!-- {/if} -->
     </button>
 

@@ -16,11 +16,26 @@
     --wxe-border-width-thick: 1.5px;
 }
 
+/* Scroll-driven fade hints for horizontal pill bar */
+@property --wxe-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --wxe-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
    WXE Design Tokens — Panel
    All visual values are defined here. Rules below reference ONLY --wxe-* vars.
    ══════════════════════════════════════════════════════════════════════════ */
 #wxe-panel {
+    color-scheme: dark;
+
     /* ── Colors: Text ────────────────────────────────────────────────────── */
     --wxe-text-color: var(--e-text-color, #e3e3e3);
     --wxe-text-color-muted: var(--e-foreground-color-muted, #b0b0b0);
@@ -31,40 +46,40 @@
     --wxe-bg-panel: var(--e-panel-background-color, #1e1e1e);
     --wxe-bg-ultra-light: var(
         --e-base-ultra-light,
-        color-mix(in oklch, white 15%, transparent)
+        color-mix(in oklab, white 15%, transparent)
     );
     --wxe-overlay-loading: color-mix(
-        in oklch,
+        in oklab,
         var(--wxe-bg-dark) 70%,
         transparent
     );
     --wxe-overlay-status: color-mix(
-        in oklch,
+        in oklab,
         var(--wxe-bg-dark) 95%,
         transparent
     );
-    --wxe-overlay-spinner-track: color-mix(in oklch, white 20%, transparent);
-    --wxe-row-hover-bg: color-mix(in oklch, white 7%, transparent);
+    --wxe-overlay-spinner-track: color-mix(in oklab, white 20%, transparent);
+    --wxe-row-hover-bg: color-mix(in oklab, white 7%, transparent);
 
     /* ── Colors: Primary / Accent ────────────────────────────────────────── */
     --wxe-primary: var(--e-primary, #6de2d6);
     --wxe-primary-ultra-light: color-mix(
-        in oklch,
+        in oklab,
         var(--wxe-primary) 10%,
         transparent
     );
     --wxe-primary-bg-active: color-mix(
-        in oklch,
+        in oklab,
         var(--wxe-primary) 12%,
         transparent
     );
     --wxe-primary-bg-active-hover: color-mix(
-        in oklch,
+        in oklab,
         var(--wxe-primary) 18%,
         transparent
     );
     --wxe-primary-bg-filtered: color-mix(
-        in oklch,
+        in oklab,
         var(--wxe-primary) 15%,
         transparent
     );
@@ -76,15 +91,15 @@
     --wxe-border-color: var(--e-border-color, #383838);
     --wxe-border-color-muted: var(
         --e-border-color-muted,
-        color-mix(in oklch, white 8%, transparent)
+        color-mix(in oklab, white 8%, transparent)
     );
     --wxe-border-color-ultra-light: var(
         --e-border-color-ultra-light,
         var(--wxe-text-color-muted)
     );
-    --wxe-border-color-input: color-mix(in oklch, white 12%, transparent);
-    --wxe-border-color-section: color-mix(in oklch, white 6%, transparent);
-    --wxe-flag-shadow-color: color-mix(in oklch, white 10%, transparent);
+    --wxe-border-color-input: color-mix(in oklab, white 12%, transparent);
+    --wxe-border-color-section: color-mix(in oklab, white 6%, transparent);
+    --wxe-flag-shadow-color: color-mix(in oklab, white 10%, transparent);
 
     /* ── Typography ──────────────────────────────────────────────────────── */
     --wxe-font-family: var(--e-font-interface, sans-serif);
@@ -194,15 +209,12 @@
 }
 
 /* ── Focus-visible ──────────────────────────────────────────────────────── */
-.wxe-panel button:focus-visible,
-.wxe-panel a:focus-visible,
+.wxe-panel :is(button, a, select, summary, [tabindex="0"]):focus-visible,
 .wxe-panel input:focus-visible:not(.wxe-search-input) {
     outline: var(--wxe-border-width-outline) solid var(--wxe-accent);
     outline-offset: var(--wxe-border-width-outline);
 }
-.wxe-panel button:focus:not(:focus-visible),
-.wxe-panel a:focus:not(:focus-visible),
-.wxe-panel input:focus:not(:focus-visible) {
+.wxe-panel :is(button, a, input, select, summary):focus:not(:focus-visible) {
     outline: none;
 }
 
@@ -284,10 +296,10 @@
 }
 
 .wxe-tooltip {
-    /* popover lives in the top layer, so we override popover defaults */
-    position: fixed;
-    margin: 0;
-    inset: unset;
+    /* popover lives in the top layer; keep pointer-events active so native
+       popover="hint" tooltips stay hoverable (WCAG 1.4.13). Do NOT set
+       inset/margin unconditionally — gate them inside @supports below so
+       browsers without Anchor Positioning retain UA popover centering. */
     padding: var(--wxe-accordion-gap) var(--wxe-space-s);
     background: var(--wxe-bg-light);
     color: var(--wxe-text-color);
@@ -299,7 +311,22 @@
     text-align: center;
     text-wrap: balance;
     max-inline-size: 32ch;
-    pointer-events: none;
+}
+
+.wxe-tooltip[popover] {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 0.12s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+.wxe-tooltip[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
 }
 
 /* Shared JS-positioned tooltip for data-tooltip elements (sparkle + arrow
@@ -308,65 +335,77 @@
     margin: 0;
     inset: unset;
     white-space: nowrap;
+    pointer-events: none;
 }
 
-/* `position-try-fallbacks: flip-block` makes the tooltip flip above the
-   anchor when there's no room below (e.g. panel pinned near viewport bottom).
-   `flip-inline` handles inline-edge clipping; the combined fallback covers
-   the corner case where both axes overflow. `margin-block` (not just -start)
-   so the gap survives a flip. */
-#wxe-back-tooltip {
-    position-anchor: --wxe-back-anchor;
-    position-area: block-end span-inline-end;
-    margin-block: var(--wxe-space-tooltip-gap);
-    position-try-fallbacks:
-        flip-block,
-        flip-inline,
-        flip-block flip-inline;
-}
+/* Anchor positioning rules are gated in @supports so browsers without
+   CSS Anchor Positioning (e.g. Firefox) do not drop UA popover centering
+   and strand tooltips at (0, 0). */
+@supports (position-area: block-end) {
+    .wxe-tooltip[popover] {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+    }
 
-/* Source language flag in the post meta caption — opens below, aligned
-   to the inline-start side so it sits under the flag without overflowing
-   the right edge of the card. */
-#wxe-source-lang-tooltip {
-    position-anchor: --wxe-source-lang-anchor;
-    position-area: block-end span-inline-start;
-    margin-block: var(--wxe-space-tooltip-gap);
-    position-try-fallbacks:
-        flip-block,
-        flip-inline,
-        flip-block flip-inline;
-}
+    /* `position-try-fallbacks: flip-block` makes the tooltip flip above the
+       anchor when there's no room below (e.g. panel pinned near viewport bottom).
+       `flip-inline` handles inline-edge clipping; the combined fallback covers
+       the corner case where both axes overflow. `margin-block` (not just -start)
+       so the gap survives a flip. */
+    #wxe-back-tooltip {
+        position-anchor: --wxe-back-anchor;
+        position-area: block-end span-inline-end;
+        margin-block: var(--wxe-space-tooltip-gap);
+        position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
+    }
 
-/* Current Context status badge — opens below the badge, aligned to its
-   inline-start side so the tooltip body sits under the label without
-   overflowing the panel's right edge. */
-#wxe-sidebar-badge-tooltip {
-    position-anchor: --wxe-sidebar-badge-anchor;
-    position-area: block-end span-inline-start;
-    margin-block: var(--wxe-space-tooltip-gap);
-    position-try-fallbacks:
-        flip-block,
-        flip-inline,
-        flip-block flip-inline;
-}
+    /* Source language flag in the post meta caption — opens below, aligned
+       to the inline-start side so it sits under the flag without overflowing
+       the right edge of the card. */
+    #wxe-source-lang-tooltip {
+        position-anchor: --wxe-source-lang-anchor;
+        position-area: block-end span-inline-start;
+        margin-block: var(--wxe-space-tooltip-gap);
+        position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
+    }
 
-/* The Force Sync button lives at the very bottom of the sidebar (footer
-   title row), so its tooltip opens upward by default. Width is bounded
-   to the sidebar's own width (minus a small inline margin) so the tooltip
-   never spills outside the panel — the two-row stats wrap inside the
-   sidebar column instead of pushing into the canvas. Standard fallbacks
-   handle viewport edge cases. */
-#wxe-resync-tooltip {
-    position-anchor: --wxe-resync-anchor;
-    position-area: block-start span-inline-start;
-    margin-block: var(--wxe-space-tooltip-gap);
-    text-align: start;
-    max-inline-size: calc(var(--wxe-sidebar-width) - var(--wxe-space-l) * 2);
-    position-try-fallbacks:
-        flip-block,
-        flip-inline,
-        flip-block flip-inline;
+    /* Current Context status badge — opens below the badge, aligned to its
+       inline-start side so the tooltip body sits under the label without
+       overflowing the panel's right edge. */
+    #wxe-sidebar-badge-tooltip {
+        position-anchor: --wxe-sidebar-badge-anchor;
+        position-area: block-end span-inline-start;
+        margin-block: var(--wxe-space-tooltip-gap);
+        position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
+    }
+
+    /* The Force Sync button lives at the very bottom of the sidebar (footer
+       title row), so its tooltip opens upward by default. Width is bounded
+       to the sidebar's own width (minus a small inline margin) so the tooltip
+       never spills outside the panel — the two-row stats wrap inside the
+       sidebar column instead of pushing into the canvas. Standard fallbacks
+       handle viewport edge cases. */
+    #wxe-resync-tooltip {
+        position-anchor: --wxe-resync-anchor;
+        position-area: block-start span-inline-start;
+        margin-block: var(--wxe-space-tooltip-gap);
+        text-align: start;
+        max-inline-size: calc(var(--wxe-sidebar-width) - var(--wxe-space-l) * 2);
+        position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
+    }
 }
 
 /* Two-group tooltip body: each group is a small caption-style label
@@ -511,7 +550,7 @@
     width: var(--wxe-sidebar-width);
     min-width: var(--wxe-sidebar-min-width);
     flex-shrink: 0;
-    border-right: var(--wxe-border);
+    border-inline-end: var(--wxe-border);
     background: var(--wxe-bg-panel);
 }
 
@@ -635,7 +674,7 @@
 
 .wxe-lang-item--filtered .content-hub-list__item-button {
     background: var(--wxe-primary-bg-filtered);
-    border-left: var(--wxe-border-width-lang-row) solid var(--wxe-primary);
+    border-inline-start: var(--wxe-border-width-lang-row) solid var(--wxe-primary);
 }
 
 .wxe-lang-item--no-filter .content-hub-list__item-button {
@@ -721,6 +760,60 @@
 
     to {
         transform: rotate(360deg);
+    }
+}
+
+/* Semantic <progress> spinner for status loading overlays */
+progress.wxe-spinner:indeterminate::-webkit-progress-bar,
+progress.wxe-spinner:indeterminate::-webkit-progress-value,
+progress.wxe-spinner:indeterminate::-moz-progress-bar,
+progress.wxe-spinner:indeterminate::slider-fill {
+    display: none;
+    background: none;
+}
+
+progress.wxe-spinner:indeterminate {
+    --wxe-spinner-size: 24px;
+    --wxe-spinner-thickness: 2px;
+    --wxe-spinner-duration: 1s;
+
+    position: relative;
+    inline-size: var(--wxe-spinner-size);
+    block-size: var(--wxe-spinner-size);
+    border-radius: 50%;
+    border: 0;
+    appearance: none;
+    background: conic-gradient(
+            from 90deg,
+            var(--wxe-primary) 120deg,
+            transparent 0
+        )
+        var(--wxe-overlay-spinner-track);
+    animation: wxe-progress-spin var(--wxe-spinner-duration) linear infinite;
+}
+
+@supports (background-clip: border-area) {
+    progress.wxe-spinner:indeterminate {
+        background-clip: border-area;
+        border: var(--wxe-spinner-thickness) solid transparent;
+        background-origin: border-box;
+    }
+}
+
+@supports not (background-clip: border-area) {
+    progress.wxe-spinner:indeterminate {
+        --clip-boundary: calc(100% - var(--wxe-spinner-thickness));
+        mask-image: radial-gradient(
+            farthest-side,
+            transparent var(--clip-boundary),
+            black var(--clip-boundary)
+        );
+    }
+}
+
+@keyframes wxe-progress-spin {
+    to {
+        rotate: 1turn;
     }
 }
 
@@ -820,6 +913,14 @@
     display: inline-flex;
     align-items: center;
     gap: var(--wxe-space-xs);
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    cursor: help;
+    border-radius: var(--wxe-border-radius-flag);
     anchor-name: --wxe-source-lang-anchor;
 }
 
@@ -1080,6 +1181,13 @@
     border-radius: var(--wxe-border-radius);
 }
 
+/* Defer rendering off-screen cards in long post/component lists while
+   preserving scrollbar stability via contain-intrinsic-block-size. */
+.wxe-section > .wxe-component-group:nth-child(n + 12) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 9rem;
+}
+
 
 .wxe-component-header {
     display: flex;
@@ -1195,17 +1303,30 @@ a.wxe-component-header:hover {
         background var(--wxe-transition-default);
 }
 
-/* Row-level sparkles: hidden until row hover */
+/* Row-level sparkles: hidden until row hover or keyboard focus-within,
+   and visible by default on touch devices where hover is absent. */
 .wxe-component-lang-row .wxe-ai-btn,
 .wxe-item-lang-row .wxe-ai-btn {
     opacity: 0;
 }
 
-/* Row hover: sparkle appears */
-.wxe-component-lang-row:hover .wxe-ai-btn,
-.wxe-item-lang-row:hover .wxe-ai-btn {
+/* Row hover or keyboard focus inside row: sparkle appears */
+.wxe-component-lang-row:is(:hover, :focus-within) .wxe-ai-btn,
+.wxe-item-lang-row:is(:hover, :focus-within) .wxe-ai-btn {
     opacity: 0.6;
     color: var(--wxe-text-color);
+}
+
+.wxe-component-lang-row .wxe-ai-btn:focus-visible,
+.wxe-item-lang-row .wxe-ai-btn:focus-visible {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .wxe-component-lang-row .wxe-ai-btn,
+    .wxe-item-lang-row .wxe-ai-btn {
+        opacity: 0.6;
+    }
 }
 
 /* Direct sparkle hover: accent highlight — !important to win over row hover */
@@ -1285,8 +1406,13 @@ a.wxe-component-header:hover {
 
 /* ── AI inline translation states ────────────────────────────────────────── */
 .wxe-row--translating {
-    border-left-color: var(--wxe-accent) !important;
-    animation: wxe-row-pulse 1.5s ease-in-out infinite;
+    border-inline-start-color: var(--wxe-accent) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wxe-row--translating {
+        animation: wxe-row-pulse 1.5s ease-in-out infinite;
+    }
 }
 
 .wxe-row--translating .wxe-ai-btn {
@@ -1300,7 +1426,7 @@ a.wxe-component-header:hover {
 }
 
 .wxe-row--success {
-    border-left-color: var(--wxe-status-translated) !important;
+    border-inline-start-color: var(--wxe-status-translated) !important;
 }
 
 .wxe-row--success .wxe-ai-btn {
@@ -1309,7 +1435,7 @@ a.wxe-component-header:hover {
 }
 
 .wxe-row--error {
-    border-left-color: var(--wxe-status-not-translated) !important;
+    border-inline-start-color: var(--wxe-status-not-translated) !important;
 }
 
 .wxe-row--error .wxe-ai-btn {
@@ -1479,6 +1605,11 @@ a.wxe-component-header:hover {
 }
 
 .wxe-pills-bar {
+    --wxe-fade-size: 2rem;
+    --wxe-fade-dir: right;
+    --wxe-fade-start-pos: 0;
+    --wxe-fade-end-pos: 100%;
+
     display: flex;
     gap: var(--wxe-space-xs);
     padding: 0;
@@ -1486,10 +1617,53 @@ a.wxe-component-header:hover {
     flex: 1;
     min-width: 0;
     overflow-x: auto;
+    scroll-padding-inline: var(--wxe-fade-size);
     scrollbar-width: none;
-    -ms-overflow-style: none;
     opacity: 1;
     transition: opacity var(--wxe-transition-pills);
+    mask:
+        linear-gradient(black, black) no-clip subtract,
+        linear-gradient(to var(--wxe-fade-dir), black, transparent) var(--wxe-fade-start-pos) 0 / var(--wxe-fade-start) 100% no-repeat no-clip,
+        linear-gradient(to var(--wxe-fade-dir), transparent, black) var(--wxe-fade-end-pos) 0 / var(--wxe-fade-end) 100% no-repeat no-clip;
+    animation: wxe-reveal-fade-start linear both, wxe-hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--wxe-fade-size), calc(100% - var(--wxe-fade-size)) 100%;
+}
+
+.wxe-pills-bar:dir(rtl) {
+    --wxe-fade-dir: left;
+    --wxe-fade-start-pos: 100%;
+    --wxe-fade-end-pos: 0;
+}
+
+/* IntersectionObserver fallback when scroll-driven animations are unsupported */
+@supports not (animation-timeline: scroll()) {
+    .wxe-pills-bar {
+        transition:
+            opacity var(--wxe-transition-pills),
+            --wxe-fade-start 0.2s,
+            --wxe-fade-end 0.2s;
+    }
+
+    .wxe-pills-bar.wxe-more-start {
+        --wxe-fade-start: var(--wxe-fade-size);
+    }
+
+    .wxe-pills-bar.wxe-more-end {
+        --wxe-fade-end: var(--wxe-fade-size);
+    }
+}
+
+@keyframes wxe-reveal-fade-start {
+    to {
+        --wxe-fade-start: var(--wxe-fade-size);
+    }
+}
+
+@keyframes wxe-hide-fade-end {
+    from {
+        --wxe-fade-end: var(--wxe-fade-size);
+    }
 }
 
 .wxe-pills-bar--hidden {
@@ -1545,33 +1719,6 @@ a.wxe-component-header:hover {
     padding-right: var(--wxe-space-xs);
 }
 
-/* ── Context chip upgrade tooltip (FREE mode) ────────────────────────────── */
-.wxe-context-chip--locked {
-    position: relative;
-}
-
-.wxe-context-chip--locked::after {
-    content: attr(title);
-    position: absolute;
-    bottom: calc(100% + var(--wxe-space-tooltip-gap));
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--wxe-bg-light);
-    color: var(--wxe-text-color);
-    font-size: var(--wxe-font-size-s);
-    white-space: nowrap;
-    padding: var(--wxe-accordion-gap) var(--wxe-space-s);
-    border-radius: var(--wxe-border-radius);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--wxe-transition-default);
-    z-index: var(--wxe-z-tooltip);
-}
-
-.wxe-context-chip--locked:hover::after {
-    opacity: 1;
-}
-
 /* Divider between search toggle and pills bar (outside wxe-pills-bar). */
 .wxe-pills-wrapper > .wxe-pills-divider {
     width: var(--wxe-border-width);
@@ -1587,15 +1734,15 @@ a.wxe-component-header:hover {
     gap: var(--wxe-space-xs);
     align-items: center;
     flex-shrink: 0;
-    padding-right: var(--wxe-space-s);
-    border-right: var(--wxe-border-width) solid
+    padding-inline-end: var(--wxe-space-s);
+    border-inline-end: var(--wxe-border-width) solid
         var(--wxe-border-color-ultra-light);
 }
 
 .wxe-pills-group:last-child {
-    border-right: none;
-    padding-right: 0;
-    margin-right: 0;
+    border-inline-end: none;
+    padding-inline-end: 0;
+    margin-inline-end: 0;
 }
 
 .wxe-pill {
@@ -1732,7 +1879,12 @@ a.wxe-component-header:hover {
     height: var(--wxe-skeleton-line-height);
     background: var(--wxe-border-color-section);
     border-radius: var(--wxe-border-radius-skeleton);
-    animation: wxe-pulse var(--wxe-anim-pulse) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wxe-skeleton-line {
+        animation: wxe-pulse var(--wxe-anim-pulse) ease-in-out infinite;
+    }
 }
 
 .wxe-skeleton-line--title {
@@ -2193,8 +2345,7 @@ a.wxe-component-header:hover {
 }
 
 .wxe-header-icon-btn:focus-visible {
-    outline: none;
-    border-color: var(--wxe-border-color-input);
+    border-color: var(--wxe-accent);
 }
 
 /* Resync action lives in the sidebar footer title row (next to the WPML
@@ -2316,7 +2467,12 @@ a.wxe-component-header:hover {
     text-transform: uppercase;
     letter-spacing: var(--wxe-letter-spacing);
     cursor: pointer;
+    list-style: none;
     transition: color var(--wxe-transition-default);
+}
+
+.wxe-lang-switcher-accordion::-webkit-details-marker {
+    display: none;
 }
 
 .wxe-lang-switcher-accordion:hover {
@@ -2342,11 +2498,32 @@ a.wxe-component-header:hover {
 
 .wxe-lang-switcher-chevron {
     flex-shrink: 0;
-    transition: transform var(--wxe-transition-default);
+    transition: rotate var(--wxe-transition-default);
 }
 
+.wxe-sidebar-details[open] > summary .wxe-lang-switcher-chevron,
 .wxe-lang-switcher-section--expanded .wxe-lang-switcher-chevron {
-    transform: rotate(90deg);
+    rotate: 90deg;
+}
+
+/* Native <details> slide animation (progressive enhancement via ::details-content + interpolate-size) */
+.wxe-sidebar-details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+}
+
+.wxe-sidebar-details:not([open])::details-content {
+    block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wxe-sidebar-details::details-content {
+        transition-property: block-size, content-visibility, display;
+        transition-duration: 0.2s;
+        transition-timing-function: ease-in-out;
+        transition-behavior: allow-discrete;
+    }
 }
 
 .wxe-lang-switcher-body {
@@ -2354,10 +2531,6 @@ a.wxe-component-header:hover {
     flex-direction: column;
     gap: var(--wxe-space-m);
     padding-block-end: var(--wxe-space-m);
-}
-
-.wxe-lang-switcher-body[hidden] {
-    display: none;
 }
 
 .wxe-lang-switcher-toggle-group {
@@ -2461,8 +2634,15 @@ a.wxe-component-header:hover {
     cursor: not-allowed;
 }
 
-.wxe-copy-component-btn {
+.wxe-copy-component-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wxe-space-xs);
     margin-inline: calc(var(--wxe-panel-padding) * 2);
+}
+
+.wxe-copy-component-btn {
+    justify-content: center;
 }
 
 .wxe-copy-component-btn.wxe-copied {
@@ -2470,13 +2650,41 @@ a.wxe-component-header:hover {
     border-color: var(--wxe-primary);
 }
 
-/* Loop toggle overlay */
+.wxe-copy-component-btn[data-failed] {
+    color: var(--e-danger, #f26060);
+    border-color: var(--e-danger, #f26060);
+}
+
+/* Always kept in the accessibility tree (no display:none / visibility:hidden)
+   so screen readers announce role="status" updates reliably. */
+.wxe-copy-feedback {
+    font-size: var(--wxe-font-size-xs);
+    color: var(--wxe-primary);
+    min-block-size: 1.2em;
+    opacity: 0;
+    transition: opacity var(--wxe-transition-default);
+}
+
+.wxe-copy-feedback:not(:empty) {
+    opacity: 1;
+}
+
+.wxe-copy-feedback--error {
+    color: var(--e-danger, #f26060);
+}
+
+/* Loop toggle modal body (rendered inside native <dialog>) */
 .wxe-loop-overlay {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--wxe-space-m);
     text-align: center;
+    background: var(--wxe-bg-panel);
+    border: var(--wxe-border);
+    border-radius: calc(var(--wxe-border-radius) * 2);
+    padding: var(--wxe-space-l);
+    max-inline-size: var(--wxe-overlay-max-width);
 }
 
 .wxe-loop-overlay-title {
@@ -2687,11 +2895,70 @@ a.wxe-component-header:hover {
     border-color: color-mix(in srgb, var(--wxe-accent, hsl(145, 90%, 65%)) 50%, transparent);
 }
 
-/* ── License popup ──────────────────────────────────────────────────────── */
-.wxe-license-overlay-active {
-    cursor: pointer;
+/* ── Native modal <dialog> (license popup + loop reload confirmation) ───── */
+dialog.wxe-modal-dialog {
+    padding: 0;
+    margin: auto;
+    border: none;
+    background: transparent;
+    color: var(--wxe-text-color);
+    font-family: var(--wxe-font-family);
+    max-inline-size: calc(100vw - var(--wxe-space-xl) * 2);
+    overflow: visible;
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    dialog.wxe-modal-dialog {
+        transform: scale(0.96);
+    }
+}
+
+dialog.wxe-modal-dialog[open] {
+    display: flex;
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        transform: scale(1);
+
+        @starting-style {
+            transform: scale(0.96);
+        }
+    }
+}
+
+dialog.wxe-modal-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.wxe-modal-dialog::backdrop {
+    background: transparent;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+dialog.wxe-modal-dialog[open]::backdrop {
+    background: var(--wxe-overlay-status);
+    backdrop-filter: blur(var(--wxe-blur-m));
+
+    @starting-style {
+        background: transparent;
+    }
+}
+
+/* ── License popup ──────────────────────────────────────────────────────── */
 .wxe-license-popup {
     background: var(--wxe-bg-panel);
     border: var(--wxe-border);
@@ -2713,7 +2980,8 @@ a.wxe-component-header:hover {
 }
 
 .wxe-license-popup-title {
-    font-size: var(--wxe-font-size-l);
+    margin: 0;
+    font-size: var(--wxe-font-size-l, 14px);
     font-weight: var(--wxe-font-weight-heading);
     color: var(--wxe-text-color);
 }
@@ -2826,42 +3094,42 @@ a.wxe-component-header:hover {
 .wxe-component-lang-row,
 .wxe-item-lang-row {
     cursor: default;
-    border-left: var(--wxe-border-width-lang-row) solid transparent;
+    border-inline-start: var(--wxe-border-width-lang-row) solid transparent;
     border-radius: calc(var(--wxe-border-radius) * 0.55);
     background: var(--wxe-bg-panel);
     transition:
         background var(--wxe-transition-default),
-        border-left-color var(--wxe-transition-default);
+        border-inline-start-color var(--wxe-transition-default);
 }
 
 .wxe-component-lang-row[data-status="not_translated"],
 .wxe-item-lang-row[data-status="not_translated"] {
-    border-left-color: var(--wxe-status-not-translated);
+    border-inline-start-color: var(--wxe-status-not-translated);
 }
 
 .wxe-component-lang-row[data-status="needs_update"],
 .wxe-item-lang-row[data-status="needs_update"] {
-    border-left-color: var(--wxe-status-needs-update);
+    border-inline-start-color: var(--wxe-status-needs-update);
 }
 
 .wxe-component-lang-row[data-status="in_progress"],
 .wxe-item-lang-row[data-status="in_progress"] {
-    border-left-color: var(--wxe-status-in-progress);
+    border-inline-start-color: var(--wxe-status-in-progress);
 }
 
 .wxe-component-lang-row[data-status="translated"],
 .wxe-item-lang-row[data-status="translated"] {
-    border-left-color: var(--wxe-status-translated);
+    border-inline-start-color: var(--wxe-status-translated);
 }
 
 .wxe-component-lang-row[data-status="waiting"],
 .wxe-item-lang-row[data-status="waiting"] {
-    border-left-color: var(--wxe-status-waiting);
+    border-inline-start-color: var(--wxe-status-waiting);
 }
 
 .wxe-component-lang-row[data-status="not_translatable"],
 .wxe-item-lang-row[data-status="not_translatable"] {
-    border-left-color: var(--wxe-status-not-translatable);
+    border-inline-start-color: var(--wxe-status-not-translatable);
 }
 
 .wxe-component-lang-row:hover,
@@ -2874,7 +3142,8 @@ a.wxe-component-header:hover {
     align-items: center;
     justify-content: space-between;
     gap: var(--wxe-space-m);
-    padding: calc(var(--wxe-space-xs) / 2) calc(var(--wxe-space-xs) / 2) calc(var(--wxe-space-xs) / 2) var(--wxe-space-s);
+    padding-block: calc(var(--wxe-space-xs) / 2);
+    padding-inline: var(--wxe-space-s) calc(var(--wxe-space-xs) / 2);
 }
 
 /* ── ATE button (arrow) ─────────────────────────────────────────────────── */
@@ -2897,10 +3166,21 @@ a.wxe-component-header:hover {
         background var(--wxe-transition-default);
 }
 
-.wxe-component-lang-row:hover .wxe-ate-btn,
-.wxe-item-lang-row:hover .wxe-ate-btn {
+.wxe-component-lang-row:is(:hover, :focus-within) .wxe-ate-btn,
+.wxe-item-lang-row:is(:hover, :focus-within) .wxe-ate-btn {
     opacity: 0.6;
     color: var(--wxe-text-color);
+}
+
+.wxe-ate-btn:focus-visible {
+    opacity: 1;
+    color: var(--wxe-text-color);
+}
+
+@media (hover: none) {
+    .wxe-ate-btn {
+        opacity: 0.7;
+    }
 }
 
 .wxe-ate-btn:hover {
@@ -2921,4 +3201,60 @@ a.wxe-component-header:hover {
     cursor: pointer;
     text-decoration: underline;
     font: inherit;
+}
+
+/* ── Reduced motion preferences ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .wxe-panel--loading::after {
+        animation-duration: 6s;
+    }
+
+    .wxe-spin {
+        animation-duration: 6s;
+    }
+
+    progress.wxe-spinner:indeterminate {
+        --wxe-spinner-duration: 6s;
+    }
+
+    .wxe-lang-switcher-chevron,
+    .wxe-toggle-thumb {
+        transition: none;
+    }
+
+    dialog.wxe-modal-dialog,
+    dialog.wxe-modal-dialog::backdrop,
+    .wxe-tooltip[popover] {
+        transition-duration: 0.08s;
+    }
+}
+
+/* ── Forced Colors Mode (Windows High Contrast) ─────────────────────────── */
+@media (forced-colors: active) {
+    #wxe-status-dot,
+    .wxe-pill-notification-dot,
+    .wxe-loop-status-dot,
+    .wxe-status-pill-dot {
+        border: 1px solid CanvasText;
+    }
+
+    progress.wxe-spinner:indeterminate {
+        forced-color-adjust: none;
+        background: conic-gradient(from 90deg, CanvasText 120deg, transparent 0)
+            Canvas;
+    }
+
+    .wxe-pill--active,
+    .wxe-context-chip.wxe-pill--active,
+    .wxe-status-pill.wxe-pill--active,
+    .wxe-status-filter--active {
+        border-color: Highlight;
+        outline: 1px solid Highlight;
+    }
+
+    .wxe-panel :is(button, a, select, summary, [tabindex="0"]):focus-visible,
+    .wxe-panel input:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
 }

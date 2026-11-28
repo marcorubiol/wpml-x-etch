@@ -258,21 +258,10 @@ class BuilderPanel implements SubscriberInterface {
 			ZS_WXE_VERSION
 		);
 
-		// Polyfill for the `interestfor` attribute (Chrome 142+ native, Firefox/Safari
-		// not yet). Self-detects support and no-ops on browsers that already ship it.
-		// BSD-3 © 2025 Mason Freed — vendored from github.com/mfreed7/interestfor.
-		wp_enqueue_script(
-			'wxe-interestfor-polyfill',
-			plugins_url( 'assets/interestfor.min.js', ZS_WXE_PLUGIN_FILE ),
-			array(),
-			ZS_WXE_VERSION,
-			true
-		);
-
 		wp_enqueue_script(
 			'wxe-panel',
 			plugins_url( 'assets/wxe-panel.js', ZS_WXE_PLUGIN_FILE ),
-			array( 'wxe-interestfor-polyfill' ),
+			array(),
 			ZS_WXE_VERSION,
 			true
 		);
@@ -370,6 +359,7 @@ class BuilderPanel implements SubscriberInterface {
 			'aiAccess'         => $can_admin && ! empty( $this->config->get_pill_access()['ai'] ),
 			'licenseStatus'    => $license_status_safe,
 			'canManageLicense' => $can_admin,
+			'interestforPolyfillUrl' => add_query_arg( 'ver', ZS_WXE_VERSION, plugins_url( 'assets/interestfor.min.js', ZS_WXE_PLUGIN_FILE ) ),
 			'messages'         => $this->get_localized_messages(),
 		) );
 	}
@@ -587,6 +577,8 @@ class BuilderPanel implements SubscriberInterface {
 			'enableComponentDesc' => __( 'Registers a JSON loop so the switcher works as an Etch component.', 'wpml-x-etch' ),
 			'copyComponent'      => __( 'Copy Component & Close', 'wpml-x-etch' ),
 			'copied'             => __( 'Copied!', 'wpml-x-etch' ),
+			'copyFailed'         => __( 'Copy failed', 'wpml-x-etch' ),
+			'close'              => __( 'Close', 'wpml-x-etch' ),
 			'loopEnabled'        => __( 'Language Switcher enabled.', 'wpml-x-etch' ),
 			'loopDisabled'       => __( 'Language Switcher disabled.', 'wpml-x-etch' ),
 			'reloadToApply'      => __( 'Reload to apply changes.', 'wpml-x-etch' ),

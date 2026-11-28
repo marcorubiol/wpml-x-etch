@@ -5,7 +5,7 @@ import { injectStatusDot } from './status.js';
 import { refreshLanguagesStatus } from './data.js';
 import { listenForPanelChanges, listenForKeyboard, listenForVisibility, listenForEtchSaves, listenForContextChanges } from './listeners.js';
 import { loadFilterPrefs } from './filterPrefs.js';
-import { msg } from './utils.js';
+import { msg, ensureInterestForPolyfill } from './utils.js';
 
 // Monochrome globe glyph in Etch's hugeicons-stroke style, as an iconify
 // icon-data object ({body,width,height} — raw "<svg>" strings render empty in
@@ -64,6 +64,7 @@ window.addEventListener("load", () => {
 
     injectStatusDot();
     buildPanel();
+    ensureInterestForPolyfill();
     refreshLanguagesStatus(); // Correct the dot immediately (enqueue data may be stale).
     listenForPanelChanges();
     listenForKeyboard();
@@ -96,8 +97,10 @@ window.addEventListener("load", () => {
   // which matches the original execution order since initPanel() runs synchronously
   // on first call when etchControls is ready, or eventually via setTimeout polling.
 
-  // Clean up permanent lifecycle observers on page unload to prevent leaks.
-  window.addEventListener("beforeunload", () => {
+  // Clean up permanent lifecycle observers on page teardown without breaking bfcache
+  // (using `beforeunload` disables bfcache in browsers; `pagehide` preserves it).
+  window.addEventListener("pagehide", (e) => {
+    if (e.persisted) return;
     if (state.contextCheckInterval) { clearInterval(state.contextCheckInterval); state.contextCheckInterval = null; }
     if (state.panelChangeObserver) { state.panelChangeObserver.disconnect(); state.panelChangeObserver = null; }
     if (state.teardownNetworkPatches) { state.teardownNetworkPatches(); }

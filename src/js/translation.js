@@ -279,10 +279,8 @@ export function setStatusLoading(message) {
 
   overlay.style.display = "flex";
   content.innerHTML = `
-		<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="wxe-spin">
-			<path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-		</svg>
-		${escapeHtml(message)}
+		<progress class="wxe-spinner" aria-label="${escapeHtml(message)}"></progress>
+		<span aria-hidden="true">${escapeHtml(message)}</span>
 	`;
 }
 
@@ -293,7 +291,7 @@ export function setStatusError(message) {
 
   overlay.style.display = "flex";
   content.innerHTML = `
-		<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--e-danger, #f26060);">
+		<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--e-danger, #f26060);" aria-hidden="true">
 			<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
 		</svg>
 		${escapeHtml(message)}
@@ -307,7 +305,7 @@ export function setStatusInfo(message) {
 
   overlay.style.display = "flex";
   content.innerHTML = `
-		<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--e-success, #67d992);">
+		<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--e-success, #67d992);" aria-hidden="true">
 			<polyline points="20 6 9 17 4 12"/>
 		</svg>
 		${escapeHtml(message)}
@@ -382,13 +380,27 @@ export function restoreAfterAteReturn() {
 
   clearReturnState();
 
-  // Clean URL without page reload — remove our params and ATE's return params.
-  const cleaned = window.location.search
-    .replace(/[?&](?:zs_wxe_return|zs_wxe_lang|complete_no_changes|ate_original_id|ate_job_id|complete|ate_status)[^&]*/g, "")
-    .replace(/^&/, "?")
-    .replace(/^\?$/, "");
-  if (cleaned !== window.location.search) {
-    window.history.replaceState({}, document.title, window.location.pathname + cleaned || window.location.pathname);
+  // Clean URL without page reload — remove our params and ATE's return params via URLSearchParams.
+  const cleanedUrl = new URL(window.location.href);
+  const paramsToStrip = [
+    "zs_wxe_return",
+    "zs_wxe_lang",
+    "complete_no_changes",
+    "ate_original_id",
+    "ate_job_id",
+    "complete",
+    "ate_status",
+  ];
+  let urlChanged = false;
+  for (const key of paramsToStrip) {
+    if (cleanedUrl.searchParams.has(key)) {
+      cleanedUrl.searchParams.delete(key);
+      urlChanged = true;
+    }
+  }
+  if (urlChanged) {
+    const nextPath = cleanedUrl.pathname + (cleanedUrl.search ? cleanedUrl.search : "") + cleanedUrl.hash;
+    window.history.replaceState({}, document.title, nextPath);
   }
 
   // Build panel first (resets all filter state), then restore from ATE return.
@@ -410,17 +422,24 @@ export function restoreAfterAteReturn() {
       state.selectedStatusFilter = new Set(storedState.selectedStatusFilter);
     }
 
-    // Update visuals to match restored state.
+    // Update visuals + ARIA to match restored state.
     updatePillVisuals();
     const chip = document.getElementById("wxe-context-chip");
-    if (chip) chip.classList.toggle("wxe-pill--active", state.filterByCurrentContext);
+    if (chip) {
+      chip.classList.toggle("wxe-pill--active", state.filterByCurrentContext);
+      chip.setAttribute("aria-pressed", state.filterByCurrentContext ? "true" : "false");
+    }
 
-    // Update sidebar filter visuals.
+    // Update sidebar filter visuals + ARIA.
     document.querySelectorAll(".wxe-lang-item").forEach(el => {
-      el.classList.toggle("wxe-pill--active", state.selectedLanguageFilter.has(el.dataset.langCode));
+      const selected = state.selectedLanguageFilter.has(el.dataset.langCode);
+      el.classList.toggle("wxe-pill--active", selected);
+      el.setAttribute("aria-pressed", selected ? "true" : "false");
     });
     document.querySelectorAll(".wxe-status-filter").forEach(el => {
-      el.classList.toggle("wxe-status-filter--active", state.selectedStatusFilter.has(el.dataset.status));
+      const selected = state.selectedStatusFilter.has(el.dataset.status);
+      el.classList.toggle("wxe-status-filter--active", selected);
+      el.setAttribute("aria-pressed", selected ? "true" : "false");
     });
 
   }

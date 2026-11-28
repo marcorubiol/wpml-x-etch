@@ -18,7 +18,10 @@ export function switchPill(pillId) {
       state.activePill = null;
     }
     const chip = document.getElementById("wxe-context-chip");
-    if (chip) chip.classList.toggle("wxe-pill--active", state.filterByCurrentContext);
+    if (chip) {
+      chip.classList.toggle("wxe-pill--active", state.filterByCurrentContext);
+      chip.setAttribute("aria-pressed", state.filterByCurrentContext ? "true" : "false");
+    }
     updatePillVisuals();
     renderPillContent();
     return;
@@ -38,7 +41,10 @@ export function switchPill(pillId) {
     if (state.filterByCurrentContext) {
       state.filterByCurrentContext = false;
       const chip = document.getElementById("wxe-context-chip");
-      if (chip) chip.classList.remove("wxe-pill--active");
+      if (chip) {
+        chip.classList.remove("wxe-pill--active");
+        chip.setAttribute("aria-pressed", "false");
+      }
     }
   }
 
@@ -48,7 +54,9 @@ export function switchPill(pillId) {
 
 export function updatePillVisuals() {
   document.querySelectorAll(".wxe-pill").forEach((btn) => {
-    btn.classList.toggle("wxe-pill--active", btn.dataset.pill === state.activePill);
+    const isActive = btn.dataset.pill === state.activePill;
+    btn.classList.toggle("wxe-pill--active", isActive);
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
   });
 }
 

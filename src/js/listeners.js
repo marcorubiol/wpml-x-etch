@@ -3,7 +3,7 @@ import { closePanel, getOurButton, buildPanel } from './panel.js';
 import { switchPill } from './rendering.js';
 import { refreshLanguagesStatus, startStatusRefreshInterval, resyncLocal } from './data.js';
 import { updateStatusDot, calculateCombinedStatus } from './status.js';
-import { checkLock } from './utils.js';
+import { checkLock, getPostIdFromUrl } from './utils.js';
 import { findEtchSaveButton } from './translation.js';
 
 
@@ -57,8 +57,12 @@ export function listenForKeyboard() {
     const isOpen = panel && panel.classList.contains("is-active");
     if (!isOpen) return;
 
-    // Escape: if search is open, close search first; otherwise close panel.
+    // Escape: let an open native <dialog> close itself first; otherwise close
+    // search first, then close the panel.
     if (e.key === "Escape") {
+      if (panel.querySelector("dialog[open]")) {
+        return;
+      }
       const searchInline = document.getElementById("wxe-search-inline");
       if (searchInline && searchInline.classList.contains("wxe-search-inline--visible")) {
         const searchToggle = document.getElementById("wxe-search-toggle");
@@ -234,12 +238,6 @@ export function listenForVisibility() {
 
 export function listenForContextChanges() {
   let lastPostId = null;
-
-  // Extract post_id from URL
-  const getPostIdFromUrl = () => {
-    const match = window.location.href.match(/[?&]post_id=(\d+)/);
-    return match ? parseInt(match[1], 10) : null;
-  };
 
   // Refresh wxeBridge data for new post_id
   const refreshContextData = async (postId) => {

@@ -12,18 +12,28 @@ const ICON_LANGUAGES =
   '<svg class="wxe-section-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>';
 const ICON_SLIDERS =
   '<svg class="wxe-section-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>';
-import { escapeHtml, safeUrl, msg, checkLock } from './utils.js';
+import {
+  escapeHtml,
+  safeUrl,
+  msg,
+  checkLock,
+  getPostIdFromUrl,
+  syncInterestTooltipAria,
+  initDialogLightDismissFallback,
+  legacyCopy,
+} from './utils.js';
 
-const ICON_LOCK_MINI = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+const ICON_LOCK_MINI = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
 
 function buildGlobalAiBtn(m) {
   const b = window.wxeBridge || {};
   if (b.aiAccess) {
     const dim = b.aiConfigured ? '' : ' wxe-ai-btn--dim';
-    return `<button type="button" class="wxe-ai-btn wxe-ai-global-btn${dim}" id="wxe-ai-global-btn" data-action="ai-translate-visible" data-tooltip="${escapeHtml(m.aiTranslateVisible || 'AI Translate in view')}">${ICON_SPARKLE}</button>`;
+    const label = escapeHtml(m.aiTranslateVisible || 'AI Translate in view');
+    return `<button type="button" class="wxe-ai-btn wxe-ai-global-btn${dim}" id="wxe-ai-global-btn" data-action="ai-translate-visible" data-tooltip="${label}" aria-label="${label}">${ICON_SPARKLE}</button>`;
   }
   if (b.lockingMode === 'supporter') {
-    return `<button type="button" class="wxe-ai-btn wxe-ai-global-btn wxe-ai-btn--locked" id="wxe-ai-global-btn" data-action="ai-locked" data-tooltip="Pro license required"><span class="wxe-ai-btn-icon">${ICON_SPARKLE}</span><span class="wxe-ai-btn-icon wxe-ai-btn-icon--lock">${ICON_LOCK_MINI}</span></button>`;
+    return `<button type="button" class="wxe-ai-btn wxe-ai-global-btn wxe-ai-btn--locked" id="wxe-ai-global-btn" data-action="ai-locked" data-tooltip="Pro license required" aria-label="Pro license required"><span class="wxe-ai-btn-icon">${ICON_SPARKLE}</span><span class="wxe-ai-btn-icon wxe-ai-btn-icon--lock">${ICON_LOCK_MINI}</span></button>`;
   }
   return '';
 }
@@ -57,10 +67,10 @@ function buildPanelHtml() {
   if (sourceLang) {
     const [, sourceLangData] = sourceLang;
     metaParts.push(
-      `<span class="wxe-post-meta-source" interestfor="wxe-source-lang-tooltip">` +
+      `<button type="button" class="wxe-post-meta-source" interestfor="wxe-source-lang-tooltip">` +
       `<img src="${escapeHtml(safeUrl(sourceLangData.flag_url))}" alt="" width="16" height="11" class="wxe-flag">` +
       `<span class="wxe-post-meta-source-name">${escapeHtml(sourceLangData.native_name)}</span>` +
-      `</span>`
+      `</button>`
     );
     sourceTooltipHtml = `<div id="wxe-source-lang-tooltip" popover="hint" class="wxe-tooltip wxe-tooltip--below-end">${escapeHtml(sourceTooltip)}</div>`;
   }
@@ -71,13 +81,12 @@ function buildPanelHtml() {
   const badgeWorst = ctxState === "complete" ? "translated" : (ctxState || "not_translated");
   const badgeClass = statusToBadgeClass(badgeWorst);
   const badgeHidden = ctxState ? "" : ' style="display:none"';
-  const badgeTooltip = msg().currentContextStatus || 'Current context status';
   const statusBadgeHtml = `<span id="wxe-sidebar-badge" class="wxe-badge wxe-badge--${badgeClass}"${badgeHidden}>${escapeHtml(statusLabel(badgeWorst))}</span>`;
   const pills = window.wxeBridge.contentTypePills || [];
   const typePills = pills.filter((p) => p.id !== "on-this-page");
   const chipActive = state.filterByCurrentContext ? " wxe-pill--active" : "";
   const contextChipDot = ctxState || "empty";
-  const contextGroupHtml = `<div class="wxe-pills-group"><button class="wxe-context-chip${chipActive}" id="wxe-context-chip"><span class="wxe-context-chip-title">${escapeHtml(msg().currentContext || 'Current Context')}<span class="wxe-pill-notification-dot" id="wxe-pill-dot-on-this-page" data-dot="${contextChipDot}"></span></span></button></div>`;
+  const contextGroupHtml = `<div class="wxe-pills-group"><button type="button" class="wxe-context-chip${chipActive}" id="wxe-context-chip" aria-pressed="${state.filterByCurrentContext ? 'true' : 'false'}"><span class="wxe-context-chip-title">${escapeHtml(msg().currentContext || 'Current Context')}<span class="wxe-pill-notification-dot" id="wxe-pill-dot-on-this-page" data-dot="${contextChipDot}"></span></span></button></div>`;
   const groups = [];
   let currentGroup = [];
   for (const p of typePills) {
@@ -89,9 +98,10 @@ function buildPanelHtml() {
   for (const group of groups) {
     let groupInner = "";
     for (const p of group) {
-      const activeClass = p.id === state.activePill ? " wxe-pill--active" : "";
+      const isActive = p.id === state.activePill;
+      const activeClass = isActive ? " wxe-pill--active" : "";
       const dotState = (p.notTranslatable && !p.locked) ? "not_translatable" : "empty";
-      groupInner += `<button class="wxe-pill${activeClass}" data-pill="${p.id}" title="${escapeHtml(p.label)}"><span class="wxe-pill-title">${escapeHtml(p.label)}<span class="wxe-pill-notification-dot" id="wxe-pill-dot-${p.id}" data-dot="${dotState}"></span></span></button>`;
+      groupInner += `<button type="button" class="wxe-pill${activeClass}" data-pill="${p.id}" aria-pressed="${isActive ? 'true' : 'false'}"><span class="wxe-pill-title">${escapeHtml(p.label)}<span class="wxe-pill-notification-dot" id="wxe-pill-dot-${p.id}" data-dot="${dotState}"></span></span></button>`;
     }
     typeGroupsHtml += `<div class="wxe-pills-group">${groupInner}</div>`;
   }
@@ -121,7 +131,7 @@ function _buildPanelTemplate(m, statusBadgeHtml, postTitle, metaHtml, langPicker
 						<div class="wxe-sidebar-header-actions">${statusBadgeHtml}</div>
 					</div>
 					<div class="wxe-post-info">
-						<h2 class="wxe-post-title-text" title="${escapeHtml(postTitle)}">${escapeHtml(postTitle)}</h2>
+						<p class="wxe-post-title-text" title="${escapeHtml(postTitle)}">${escapeHtml(postTitle)}</p>
 						${metaHtml}
 					</div>
 				</div>
@@ -140,44 +150,47 @@ function _buildPanelTemplate(m, statusBadgeHtml, postTitle, metaHtml, langPicker
 					<div class="wxe-section-header wxe-sidebar-section-heading wxe-section-header--with-badge">
 						<h3>${ICON_SLIDERS}<span>${escapeHtml(m.status || 'Status')}</span></h3>
 						<div class="wxe-status-shortcut" role="group" aria-label="${escapeHtml(m.statusShortcutLabel || 'Quick filter')}">
-							<button type="button" class="wxe-text-link wxe-status-pill wxe-status-shortcut__btn" data-translation="not_translated">${escapeHtml(m.statusPending || 'Pending')}</button>
+							<button type="button" class="wxe-text-link wxe-status-pill wxe-status-shortcut__btn" data-translation="not_translated" aria-pressed="false">${escapeHtml(m.statusPending || 'Pending')}</button>
 							<span class="wxe-status-shortcut__sep" aria-hidden="true">·</span>
-							<button type="button" class="wxe-text-link wxe-status-pill wxe-status-shortcut__btn" data-translation="translated">${escapeHtml(m.statusDone || 'Done')}</button>
+							<button type="button" class="wxe-text-link wxe-status-pill wxe-status-shortcut__btn" data-translation="translated" aria-pressed="false">${escapeHtml(m.statusDone || 'Done')}</button>
 						</div>
 					</div>
 					<div class="wxe-filter-section">
 						<div class="wxe-status-pills">
-							<button class="wxe-chip wxe-status-filter" data-status="not_translated">${escapeHtml(m.statusNotTranslated || 'Not Translated')}</button>
-							<button class="wxe-chip wxe-status-filter" data-status="waiting">${escapeHtml(m.statusWaiting || 'Needs Translation')}</button>
-							<button class="wxe-chip wxe-status-filter" data-status="needs_update">${escapeHtml(m.statusNeedsUpdate || 'Needs Update')}</button>
-							<button class="wxe-chip wxe-status-filter" data-status="in_progress">${escapeHtml(m.statusInProgress || 'In Progress')}</button>
-							<button class="wxe-chip wxe-status-filter" data-status="translated">${escapeHtml(m.statusComplete || 'Complete')}</button>
+							<button type="button" class="wxe-chip wxe-status-filter" data-status="not_translated" aria-pressed="false">${escapeHtml(m.statusNotTranslated || 'Not Translated')}</button>
+							<button type="button" class="wxe-chip wxe-status-filter" data-status="waiting" aria-pressed="false">${escapeHtml(m.statusWaiting || 'Needs Translation')}</button>
+							<button type="button" class="wxe-chip wxe-status-filter" data-status="needs_update" aria-pressed="false">${escapeHtml(m.statusNeedsUpdate || 'Needs Update')}</button>
+							<button type="button" class="wxe-chip wxe-status-filter" data-status="in_progress" aria-pressed="false">${escapeHtml(m.statusInProgress || 'In Progress')}</button>
+							<button type="button" class="wxe-chip wxe-status-filter" data-status="translated" aria-pressed="false">${escapeHtml(m.statusComplete || 'Complete')}</button>
 						</div>
 					</div>
 				</div>
 			</div>
-			<div class="wxe-lang-switcher-section${state.langSwitcherExpanded ? ' wxe-lang-switcher-section--expanded' : ''}" id="wxe-lang-switcher-section">
-				<button type="button" class="wxe-lang-switcher-accordion wxe-sidebar-section-heading" id="wxe-lang-switcher-accordion" aria-expanded="${state.langSwitcherExpanded ? 'true' : 'false'}" aria-controls="wxe-lang-switcher-body">
+			<details class="wxe-lang-switcher-section wxe-sidebar-details" id="wxe-lang-switcher-section" name="wxe-sidebar-tools"${state.langSwitcherExpanded ? ' open' : ''}>
+				<summary class="wxe-lang-switcher-accordion wxe-sidebar-section-heading" id="wxe-lang-switcher-accordion">
 					<span class="wxe-lang-switcher-accordion-label">${escapeHtml(m.switcherComponent || 'Lang Switcher Component')}</span>
 					<span class="wxe-lang-switcher-status" id="wxe-lang-switcher-status">${escapeHtml(window.wxeBridge.loopPresetActive ? (m.enabled || 'Enabled') : (m.disabled || 'Disabled'))}</span>
 					<svg class="wxe-lang-switcher-chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-				</button>
-				<div class="wxe-lang-switcher-body" id="wxe-lang-switcher-body"${state.langSwitcherExpanded ? '' : ' hidden'}>
+				</summary>
+				<div class="wxe-lang-switcher-body" id="wxe-lang-switcher-body">
 					<div class="wxe-lang-switcher-toggle-group">
 						<div class="wxe-lang-switcher-row">
-							<span class="wxe-lang-switcher-label">${escapeHtml(m.enableComponent || 'Enable component')}</span>
-							<button class="wxe-toggle" id="wxe-loop-preset-toggle" data-state="${window.wxeBridge.loopPresetActive ? 'checked' : 'unchecked'}" role="switch" aria-checked="${window.wxeBridge.loopPresetActive ? 'true' : 'false'}">
+							<span class="wxe-lang-switcher-label" id="wxe-lang-switcher-label">${escapeHtml(m.enableComponent || 'Enable component')}</span>
+							<button type="button" class="wxe-toggle" id="wxe-loop-preset-toggle" data-state="${window.wxeBridge.loopPresetActive ? 'checked' : 'unchecked'}" role="switch" aria-checked="${window.wxeBridge.loopPresetActive ? 'true' : 'false'}" aria-labelledby="wxe-lang-switcher-label">
 								<span class="wxe-toggle-thumb" data-state="${window.wxeBridge.loopPresetActive ? 'checked' : 'unchecked'}"></span>
 							</button>
 						</div>
 						<p class="wxe-lang-switcher-desc">${escapeHtml(m.enableComponentDesc || 'Registers a JSON loop so the switcher works as an Etch component.')}</p>
 					</div>
-					<button class="wxe-secondary-btn wxe-copy-component-btn" id="wxe-copy-component-btn" ${window.wxeBridge.loopPresetActive ? '' : 'disabled'}>
-						<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-						<span id="wxe-copy-component-label">${escapeHtml(m.copyComponent || 'Copy Component')}</span>
-					</button>
+					<div class="wxe-copy-component-wrap">
+						<button type="button" class="wxe-secondary-btn wxe-copy-component-btn" id="wxe-copy-component-btn" ${window.wxeBridge.loopPresetActive ? '' : 'disabled'}>
+							<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+							<span id="wxe-copy-component-label">${escapeHtml(m.copyComponent || 'Copy Component')}</span>
+						</button>
+						<span class="wxe-copy-feedback" id="wxe-copy-feedback" role="status" aria-live="polite"></span>
+					</div>
 				</div>
-			</div>
+			</details>
 			${buildAiSettingsHtml()}
 			<div class="wxe-sidebar-footer" id="wxe-sidebar-footer">
 				<div class="wxe-sidebar-footer-title">
@@ -202,11 +215,11 @@ function _buildPanelTemplate(m, statusBadgeHtml, postTitle, metaHtml, langPicker
 					</div>
 				</div>
 				<nav class="wxe-sidebar-footer-links" aria-label="${escapeHtml(m.quickAccess || 'Quick WPML Access')}">
-					<a href="/wp-admin/admin.php?page=tm/menu/settings" target="_blank" rel="noopener" class="wxe-text-link wxe-footer-text-link">${escapeHtml(m.wpmlSettings || 'Settings')}</a>
+					<a href="/wp-admin/admin.php?page=tm/menu/settings" target="_blank" rel="noopener noreferrer" class="wxe-text-link wxe-footer-text-link">${escapeHtml(m.wpmlSettings || 'Settings')}</a>
 					<span class="wxe-footer-sep" aria-hidden="true">·</span>
-					<a href="/wp-admin/admin.php?page=wpml-string-translation/menu/string-translation.php" target="_blank" rel="noopener" class="wxe-text-link wxe-footer-text-link">${escapeHtml(m.wpmlStrings || 'Strings')}</a>
+					<a href="/wp-admin/admin.php?page=wpml-string-translation/menu/string-translation.php" target="_blank" rel="noopener noreferrer" class="wxe-text-link wxe-footer-text-link">${escapeHtml(m.wpmlStrings || 'Strings')}</a>
 					<span class="wxe-footer-sep" aria-hidden="true">·</span>
-					<a href="/wp-admin/admin.php?page=tm/menu/translations-queue.php" target="_blank" rel="noopener" class="wxe-text-link wxe-footer-text-link">${escapeHtml(m.wpmlTranslations || 'Translations')}</a>
+					<a href="/wp-admin/admin.php?page=tm/menu/translations-queue.php" target="_blank" rel="noopener noreferrer" class="wxe-text-link wxe-footer-text-link">${escapeHtml(m.wpmlTranslations || 'Translations')}</a>
 				</nav>
 			</div>
 		</div>
@@ -214,13 +227,14 @@ function _buildPanelTemplate(m, statusBadgeHtml, postTitle, metaHtml, langPicker
 			<div class="wxe-status-overlay" id="wxe-status-overlay" role="status" aria-live="polite" style="display: none;">
 				<div class="wxe-status-overlay-content" id="wxe-status-overlay-content"></div>
 			</div>
+			<dialog class="wxe-modal-dialog" id="wxe-modal-dialog" closedby="any" aria-labelledby="wxe-modal-title"></dialog>
 			<div class="wxe-pills-wrapper">
 				<div class="wxe-search-toggle-wrapper">
-					<button class="wxe-search-toggle" id="wxe-search-toggle" title="${escapeHtml(m.search || 'Search')}">${ICON_SEARCH}</button>
+					<button type="button" class="wxe-search-toggle" id="wxe-search-toggle" aria-label="${escapeHtml(m.search || 'Search')}" aria-expanded="false" aria-controls="wxe-search-inline">${ICON_SEARCH}</button>
 				</div>
 				<div class="wxe-pills-divider"></div>
 				<div class="wxe-pills-bar" id="wxe-pills-bar">${pillsHtml}</div>
-				<div class="wxe-search-inline" id="wxe-search-inline"><input type="text" id="wxe-search-input" class="wxe-search-input" placeholder="${escapeHtml(m.searchPlaceholder || 'Search by title\u2026')}" aria-label="${escapeHtml(m.searchPlaceholder || 'Search by title\u2026')}" /></div>
+				<search class="wxe-search-inline" id="wxe-search-inline"><input type="search" id="wxe-search-input" class="wxe-search-input" placeholder="${escapeHtml(m.searchPlaceholder || 'Search by title\u2026')}" aria-label="${escapeHtml(m.searchPlaceholder || 'Search by title\u2026')}" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" /></search>
 				${buildGlobalAiBtn(m)}
 			</div>
 			<div id="wxe-pill-content" class="wxe-components-content wxe-content-fade--in"></div>
@@ -239,29 +253,22 @@ function attachPanelListeners(panel) {
   // start the relative-time tick. Both are no-ops on subsequent panel rebuilds.
   fetchResyncStatus();
   startResyncStatusInterval();
-  const langSwitcherAccordion = document.getElementById('wxe-lang-switcher-accordion');
-  const langSwitcherBody = document.getElementById('wxe-lang-switcher-body');
   const langSwitcherSection = document.getElementById('wxe-lang-switcher-section');
-  if (langSwitcherAccordion && langSwitcherBody && langSwitcherSection) {
-    langSwitcherAccordion.addEventListener('click', () => {
-      const expanded = langSwitcherAccordion.getAttribute('aria-expanded') === 'true';
-      const next = !expanded;
-      state.langSwitcherExpanded = next;
-      langSwitcherAccordion.setAttribute('aria-expanded', next ? 'true' : 'false');
-      langSwitcherSection.classList.toggle('wxe-lang-switcher-section--expanded', next);
-      langSwitcherBody.hidden = !next;
-      // Collapse AI settings when lang switcher opens.
-      if (next) {
-        const aiAccordion = document.getElementById('wxe-ai-settings-accordion');
-        const aiBody = document.getElementById('wxe-ai-settings-body');
-        const aiSection = document.getElementById('wxe-ai-settings-section');
-        if (aiAccordion && aiBody && aiSection) {
-          aiAccordion.setAttribute('aria-expanded', 'false');
-          aiBody.hidden = true;
-          aiSection.classList.remove('wxe-ai-settings-section--expanded');
-        }
-      }
+  if (langSwitcherSection && 'open' in langSwitcherSection) {
+    langSwitcherSection.addEventListener('toggle', () => {
+      state.langSwitcherExpanded = langSwitcherSection.open;
     });
+  }
+  // Exclusive <details name> fallback for browsers without native support.
+  if (!Object.hasOwn(HTMLDetailsElement.prototype, 'name')) {
+    panel.addEventListener('toggle', (event) => {
+      const details = event.target;
+      if (!(details instanceof HTMLDetailsElement) || !details.open || !details.hasAttribute('name')) return;
+      const groupName = CSS.escape(details.getAttribute('name'));
+      panel.querySelectorAll(`details[name="${groupName}"]`).forEach((other) => {
+        if (other !== details) other.open = false;
+      });
+    }, true);
   }
   const chipEl = document.getElementById("wxe-context-chip");
   if (chipEl) {
@@ -270,6 +277,7 @@ function attachPanelListeners(panel) {
       state.filterByCurrentContext = !state.filterByCurrentContext;
       if (state.filterByCurrentContext && state.activePill !== null) { state.activePill = null; updatePillVisuals(); }
       chipEl.classList.toggle("wxe-pill--active", state.filterByCurrentContext);
+      chipEl.setAttribute("aria-pressed", state.filterByCurrentContext ? "true" : "false");
       renderPillContent();
     });
   }
@@ -278,7 +286,10 @@ function attachPanelListeners(panel) {
       if (state.filterByCurrentContext) {
         state.filterByCurrentContext = false;
         const chip = document.getElementById("wxe-context-chip");
-        if (chip) chip.classList.remove("wxe-pill--active");
+        if (chip) {
+          chip.classList.remove("wxe-pill--active");
+          chip.setAttribute("aria-pressed", "false");
+        }
       }
       switchPill(btn.dataset.pill);
     });
@@ -289,6 +300,7 @@ function attachPanelListeners(panel) {
   if (searchToggle && searchInline && pillsBar) {
     searchToggle.addEventListener("click", () => {
       if (checkLock('search')) return;
+      const m = msg();
       const isOpen = searchInline.classList.contains("wxe-search-inline--visible");
       if (!isOpen) {
         state.preSearchContext = state.filterByCurrentContext;
@@ -296,11 +308,16 @@ function attachPanelListeners(panel) {
         state.filterByCurrentContext = false;
         state.activePill = null;
         const chip = document.getElementById("wxe-context-chip");
-        if (chip) chip.classList.remove("wxe-pill--active");
+        if (chip) {
+          chip.classList.remove("wxe-pill--active");
+          chip.setAttribute("aria-pressed", "false");
+        }
         updatePillVisuals();
         renderPillContent();
         pillsBar.classList.add("wxe-pills-bar--hidden");
         searchToggle.classList.add("wxe-search-toggle--active");
+        searchToggle.setAttribute("aria-expanded", "true");
+        searchToggle.setAttribute("aria-label", m.close || "Close");
         searchToggle.innerHTML = ICON_CLOSE;
         setTimeout(() => {
           searchInline.classList.add("wxe-search-inline--visible");
@@ -310,6 +327,8 @@ function attachPanelListeners(panel) {
       } else {
         searchInline.classList.remove("wxe-search-inline--visible");
         searchToggle.classList.remove("wxe-search-toggle--active");
+        searchToggle.setAttribute("aria-expanded", "false");
+        searchToggle.setAttribute("aria-label", m.search || "Search");
         searchToggle.innerHTML = ICON_SEARCH;
         setTimeout(() => { pillsBar.classList.remove("wxe-pills-bar--hidden"); }, 200);
         state.searchQuery = "";
@@ -318,11 +337,28 @@ function attachPanelListeners(panel) {
         state.filterByCurrentContext = state.preSearchContext;
         state.activePill = state.preSearchPill;
         const chip = document.getElementById("wxe-context-chip");
-        if (chip) chip.classList.toggle("wxe-pill--active", state.filterByCurrentContext);
+        if (chip) {
+          chip.classList.toggle("wxe-pill--active", state.filterByCurrentContext);
+          chip.setAttribute("aria-pressed", state.filterByCurrentContext ? "true" : "false");
+        }
         updatePillVisuals();
         renderPillContent();
       }
     });
+  }
+  // Scrollability fade fallback for .wxe-pills-bar in browsers without scroll-driven animations.
+  if (pillsBar && !CSS.supports('animation-timeline', 'scroll()')) {
+    const first = pillsBar.firstElementChild;
+    const last = pillsBar.lastElementChild;
+    if (first && last) {
+      const fadeObserver = new IntersectionObserver((entries) => {
+        for (const { target, intersectionRatio } of entries) {
+          pillsBar.classList.toggle(target === first ? 'wxe-more-start' : 'wxe-more-end', intersectionRatio < 1);
+        }
+      }, { root: pillsBar, threshold: 1, rootMargin: '1px' });
+      fadeObserver.observe(first);
+      if (last !== first) fadeObserver.observe(last);
+    }
   }
   const searchInput = document.getElementById("wxe-search-input");
   if (searchInput) {
@@ -446,7 +482,11 @@ function attachPanelListeners(panel) {
     const overlayReload = e.target.closest("#wxe-loop-save-reload");
     if (overlayReload) { saveAndReload(); return; }
     const overlayDismiss = e.target.closest("#wxe-loop-dismiss");
-    if (overlayDismiss) { const overlay = document.getElementById("wxe-status-overlay"); if (overlay) overlay.style.display = "none"; return; }
+    if (overlayDismiss) {
+      const dialog = document.getElementById("wxe-modal-dialog");
+      if (dialog && dialog.open) dialog.close();
+      return;
+    }
     const retryBtn = e.target.closest('.wxe-retry-link');
     if (retryBtn) {
       const retryPill = retryBtn.dataset.retryPill;
@@ -455,21 +495,20 @@ function attachPanelListeners(panel) {
     }
   });
 
-  // ── Shared data-tooltip hover system ────────────────────────────────
-  // Single tooltip element repositioned on hover, matching the lock
-  // tooltip pattern in wxe-locking.js.
+  // ── Shared data-tooltip hover + keyboard focus system ────────────────
+  // Single tooltip element repositioned on hover or :focus-visible,
+  // dismissible via Escape (WCAG 1.4.13).
   const sharedTip = document.createElement('div');
   sharedTip.className = 'wxe-tooltip wxe-shared-tooltip';
+  sharedTip.setAttribute('role', 'tooltip');
   sharedTip.style.position = 'fixed';
   sharedTip.style.zIndex = '9999';
   sharedTip.style.display = 'none';
   sharedTip.style.pointerEvents = 'none';
   panel.appendChild(sharedTip);
 
-  panel.addEventListener('mouseenter', (e) => {
-    const trigger = e.target.closest('[data-tooltip]');
-    if (!trigger) return;
-    const text = trigger.getAttribute('data-tooltip');
+  const showSharedTooltip = (trigger) => {
+    const text = trigger?.getAttribute('data-tooltip');
     if (!text) return;
     sharedTip.textContent = text;
     sharedTip.style.display = '';
@@ -488,13 +527,37 @@ function attachPanelListeners(panel) {
     }
     sharedTip.style.top = top + 'px';
     sharedTip.style.left = left + 'px';
+  };
+
+  const hideSharedTooltip = () => {
+    sharedTip.style.display = 'none';
+  };
+
+  panel.addEventListener('mouseenter', (e) => {
+    const trigger = e.target.closest?.('[data-tooltip]');
+    if (trigger) showSharedTooltip(trigger);
   }, true);
 
   panel.addEventListener('mouseleave', (e) => {
-    const trigger = e.target.closest('[data-tooltip]');
-    if (!trigger) return;
-    sharedTip.style.display = 'none';
+    const trigger = e.target.closest?.('[data-tooltip]');
+    if (trigger) hideSharedTooltip();
   }, true);
+
+  panel.addEventListener('focusin', (e) => {
+    const trigger = e.target.closest?.('[data-tooltip]');
+    if (trigger && trigger.matches(':focus-visible')) showSharedTooltip(trigger);
+  }, true);
+
+  panel.addEventListener('focusout', (e) => {
+    const trigger = e.target.closest?.('[data-tooltip]');
+    if (trigger) hideSharedTooltip();
+  }, true);
+
+  panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sharedTip.style.display !== 'none') {
+      hideSharedTooltip();
+    }
+  });
 }
 
 
@@ -535,6 +598,7 @@ export function buildPanel() {
   attachPanelListeners(panel);
   attachAiSettingsListeners(panel);
   attachLicenseListeners(panel);
+  syncInterestTooltipAria(panel);
 
   // Ensure the Languages "Clear" shortcut reflects any restored selection.
   syncLangClearBtnState();
@@ -591,10 +655,7 @@ export async function openPanel() {
 
   // Data should already be pre-loaded by checkPostIdChange
   // Check if panel needs to be rebuilt with fresh data
-  const urlPostId = (() => {
-    const match = window.location.href.match(/[?&]post_id=(\d+)/);
-    return match ? parseInt(match[1], 10) : null;
-  })();
+  const urlPostId = getPostIdFromUrl();
 
   const currentPostId = window.wxeBridge?.currentPostId ? parseInt(window.wxeBridge.currentPostId, 10) : null;
   const builtPostId = state.lastBuiltPostId ? parseInt(state.lastBuiltPostId, 10) : null;
@@ -706,7 +767,10 @@ export async function openPanel() {
     state.activePill = null;
     state.searchQuery = "";
     const chip = document.getElementById("wxe-context-chip");
-    if (chip) chip.classList.add("wxe-pill--active");
+    if (chip) {
+      chip.classList.add("wxe-pill--active");
+      chip.setAttribute("aria-pressed", "true");
+    }
     updatePillVisuals();
     // Close search bar if it was left open.
     const searchInline = document.getElementById("wxe-search-inline");
@@ -714,7 +778,12 @@ export async function openPanel() {
     const searchToggle = document.getElementById("wxe-search-toggle");
     const pillsBar = document.getElementById("wxe-pills-bar");
     if (searchInline) searchInline.classList.remove("wxe-search-inline--visible");
-    if (searchToggle) { searchToggle.classList.remove("wxe-search-toggle--active"); searchToggle.innerHTML = ICON_SEARCH; }
+    if (searchToggle) {
+      searchToggle.classList.remove("wxe-search-toggle--active");
+      searchToggle.setAttribute("aria-expanded", "false");
+      searchToggle.setAttribute("aria-label", msg().search || "Search");
+      searchToggle.innerHTML = ICON_SEARCH;
+    }
     if (searchInput) searchInput.value = "";
     if (pillsBar) pillsBar.classList.remove("wxe-pills-bar--hidden");
     // The content area still holds whatever the previous activePill rendered
@@ -724,22 +793,12 @@ export async function openPanel() {
     // Snapshot the loop preset state so a double-toggle can dismiss the
     // reload overlay (no actual change ⇒ no reload needed).
     state.loopPresetOriginal = !!window.wxeBridge.loopPresetActive;
-    // Always collapse the Switcher Component accordion on reopen — it's an
-    // occasional-use tool, not a sticky preference.
+    // Always collapse the Switcher Component and AI settings accordions on reopen.
     state.langSwitcherExpanded = false;
-    const switcherSection = document.getElementById("wxe-lang-switcher-section");
-    const switcherBtn = document.getElementById("wxe-lang-switcher-accordion");
-    const switcherBody = document.getElementById("wxe-lang-switcher-body");
-    if (switcherSection) switcherSection.classList.remove("wxe-lang-switcher-section--expanded");
-    if (switcherBtn) switcherBtn.setAttribute("aria-expanded", "false");
-    if (switcherBody) switcherBody.hidden = true;
-    // Collapse AI settings accordion on reopen.
-    const aiSection = document.getElementById("wxe-ai-settings-section");
-    const aiBtn = document.getElementById("wxe-ai-settings-accordion");
-    const aiBody = document.getElementById("wxe-ai-settings-body");
-    if (aiSection) aiSection.classList.remove("wxe-ai-settings-section--expanded");
-    if (aiBtn) aiBtn.setAttribute("aria-expanded", "false");
-    if (aiBody) aiBody.hidden = true;
+    const switcherDetails = document.getElementById("wxe-lang-switcher-section");
+    if (switcherDetails && "open" in switcherDetails) switcherDetails.open = false;
+    const aiDetails = document.getElementById("wxe-ai-settings-section");
+    if (aiDetails && "open" in aiDetails) aiDetails.open = false;
   }
 
   refreshLanguagesStatus();
@@ -814,10 +873,10 @@ async function toggleLoopPreset(toggle) {
     const copyBtn = document.getElementById('wxe-copy-component-btn');
     if (copyBtn) copyBtn.disabled = !data.active;
 
-    // If toggled back to the original state, no reload is needed — dismiss overlay.
+    // If toggled back to the original state, no reload is needed — dismiss modal.
     if (data.active === state.loopPresetOriginal) {
-      const overlay = document.getElementById('wxe-status-overlay');
-      if (overlay) overlay.style.display = 'none';
+      const dialog = document.getElementById('wxe-modal-dialog');
+      if (dialog && dialog.open) dialog.close();
     } else {
       showLoopToggleOverlay(data.active);
     }
@@ -828,29 +887,33 @@ async function toggleLoopPreset(toggle) {
 
 function showLoopToggleOverlay(enabled) {
   const m = msg();
-  const overlay = document.getElementById("wxe-status-overlay");
-  const content = document.getElementById("wxe-status-overlay-content");
-  if (!overlay || !content) return;
+  const dialog = document.getElementById("wxe-modal-dialog");
+  if (!dialog) return;
 
   const title = enabled
     ? (m.loopEnabled || 'Language Switcher enabled.')
     : (m.loopDisabled || 'Language Switcher disabled.');
 
-  overlay.style.display = "flex";
-  content.innerHTML = `
+  dialog.innerHTML = `
     <div class="wxe-loop-overlay">
-      <p class="wxe-loop-overlay-title">${escapeHtml(title)}</p>
+      <h1 id="wxe-modal-title" class="wxe-loop-overlay-title">${escapeHtml(title)}</h1>
       <p class="wxe-loop-overlay-desc">${escapeHtml(m.reloadToApply || 'Reload to apply changes.')}</p>
       <div class="wxe-loop-overlay-actions">
-        <button class="wxe-loop-overlay-btn wxe-loop-overlay-btn--secondary" id="wxe-loop-dismiss">${escapeHtml(m.dismiss || 'Dismiss')}</button>
-        <button class="wxe-loop-overlay-btn wxe-loop-overlay-btn--primary" id="wxe-loop-save-reload">${escapeHtml(m.saveAndReload || 'Save & Reload')}</button>
+        <button type="button" class="wxe-loop-overlay-btn wxe-loop-overlay-btn--secondary" id="wxe-loop-dismiss" autofocus>${escapeHtml(m.dismiss || 'Dismiss')}</button>
+        <button type="button" class="wxe-loop-overlay-btn wxe-loop-overlay-btn--primary" id="wxe-loop-save-reload">${escapeHtml(m.saveAndReload || 'Save & Reload')}</button>
       </div>
     </div>
   `;
+  initDialogLightDismissFallback(dialog);
+  if (!dialog.open) {
+    dialog.showModal();
+  }
 }
 
 async function saveAndReload() {
   const m = msg();
+  const dialog = document.getElementById("wxe-modal-dialog");
+  if (dialog && dialog.open) dialog.close();
   const saveButton = findEtchSaveButton();
 
   if (saveButton && !saveButton.disabled) {
@@ -880,14 +943,56 @@ async function saveAndReload() {
   setTimeout(() => { window.location.href = window.location.href; }, 300);
 }
 
-async function copyLanguageSwitcherComponent(btn) {
+let _copyFeedbackTimer = null;
+let _lastCopyMessage = '';
+
+function reportCopyResult(btn, ok) {
   const m = msg();
+  const feedback = document.getElementById('wxe-copy-feedback');
+  clearTimeout(_copyFeedbackTimer);
+  btn.removeAttribute('data-copied');
+  btn.removeAttribute('data-failed');
+  btn.classList.remove('wxe-copied');
+
+  let message = ok ? (m.copied || 'Copied!') : (m.copyFailed || 'Copy failed');
+  // VoiceOver skips identical consecutive announcements in the same live region.
+  if (message === _lastCopyMessage) message += '\u00A0';
+  _lastCopyMessage = message;
+
+  if (feedback) {
+    feedback.textContent = '';
+    feedback.classList.toggle('wxe-copy-feedback--error', !ok);
+  }
+  btn.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+  if (ok) btn.classList.add('wxe-copied');
+  if (feedback) {
+    requestAnimationFrame(() => { feedback.textContent = message; });
+  }
+
+  _copyFeedbackTimer = setTimeout(() => {
+    btn.removeAttribute('data-copied');
+    btn.removeAttribute('data-failed');
+    btn.classList.remove('wxe-copied');
+    if (feedback) feedback.textContent = '';
+    if (ok) closePanel();
+  }, ok ? 700 : 2500);
+}
+
+async function copyLanguageSwitcherComponent(btn) {
   const json = window.wxeBridge.switcherComponentJson || '';
   if (!json) return;
   try {
-    await navigator.clipboard.writeText(json);
-    closePanel();
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(json);
+    } else if (!legacyCopy(json)) {
+      throw new Error('Copy failed');
+    }
+    reportCopyResult(btn, true);
   } catch (e) {
-    // Clipboard API not available.
+    if (legacyCopy(json)) {
+      reportCopyResult(btn, true);
+    } else {
+      reportCopyResult(btn, false);
+    }
   }
 }

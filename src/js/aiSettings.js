@@ -9,7 +9,7 @@ export function buildAiSettingsHtml() {
     <button type="button" class="wxe-lang-switcher-accordion wxe-sidebar-section-heading wxe-ai-locked-btn" id="wxe-ai-locked-accordion">
       <span class="wxe-lang-switcher-accordion-label">${escapeHtml(m.aiTranslation || 'AI Translation')}</span>
     </button>
-    <svg class="wxe-lock-overlay" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+    <svg class="wxe-lock-overlay" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
   </div>`;
   }
 
@@ -21,13 +21,13 @@ export function buildAiSettingsHtml() {
       ? (m.aiNotVerified || 'Not verified')
       : (m.aiNotConfiguredShort || 'Not configured');
 
-  return `<div class="wxe-ai-settings-section" id="wxe-ai-settings-section">
-    <button type="button" class="wxe-lang-switcher-accordion wxe-sidebar-section-heading" id="wxe-ai-settings-accordion" aria-expanded="false" aria-controls="wxe-ai-settings-body">
+  return `<details class="wxe-ai-settings-section wxe-sidebar-details" id="wxe-ai-settings-section" name="wxe-sidebar-tools">
+    <summary class="wxe-lang-switcher-accordion wxe-sidebar-section-heading" id="wxe-ai-settings-accordion">
       <span class="wxe-lang-switcher-accordion-label">${escapeHtml(m.aiTranslation || 'AI Translation')}</span>
       <span class="wxe-lang-switcher-status" id="wxe-ai-settings-status">${escapeHtml(statusLabel)}</span>
       <svg class="wxe-lang-switcher-chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-    </button>
-    <div class="wxe-ai-settings-body" id="wxe-ai-settings-body" hidden>
+    </summary>
+    <div class="wxe-ai-settings-body" id="wxe-ai-settings-body">
       <div class="wxe-ai-field">
         <label class="wxe-ai-label" for="wxe-ai-provider">${escapeHtml(m.aiProvider || 'Provider')}</label>
         <select class="wxe-ai-select" id="wxe-ai-provider">
@@ -39,11 +39,11 @@ export function buildAiSettingsHtml() {
       <div class="wxe-ai-field">
         <label class="wxe-ai-label" for="wxe-ai-key">${escapeHtml(m.aiApiKey || 'API Key')}</label>
         <div class="wxe-ai-key-row">
-          <input type="password" class="wxe-ai-input" id="wxe-ai-key" placeholder="${escapeHtml(configured ? '••••••••' : m.aiEnterKey || 'Enter API key')}" autocomplete="off"${verified ? ' disabled' : ''} />
+          <input type="password" class="wxe-ai-input" id="wxe-ai-key" placeholder="${escapeHtml(configured ? '••••••••' : m.aiEnterKey || 'Enter API key')}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="wxe-ai-test-result"${verified ? ' disabled' : ''} />
           ${!verified ? `<button type="button" class="wxe-secondary-btn wxe-ai-test-btn" id="wxe-ai-test-btn">${escapeHtml(m.aiTest || 'Verify')}</button>` : ''}
           ${verified ? `<button type="button" class="wxe-secondary-btn wxe-ai-clear-btn" id="wxe-ai-clear-btn">${escapeHtml(m.aiClearKey || 'Clear')}</button>` : ''}
         </div>
-        <span class="wxe-ai-test-result" id="wxe-ai-test-result">${escapeHtml(m.aiNotVerified || 'Not verified')}</span>
+        <span class="wxe-ai-test-result" id="wxe-ai-test-result" role="status" aria-live="polite">${escapeHtml(m.aiNotVerified || 'Not verified')}</span>
       </div>
       <div class="wxe-ai-field">
         <label class="wxe-ai-label" for="wxe-ai-tone">${escapeHtml(m.aiTone || 'Tone')}</label>
@@ -53,40 +53,19 @@ export function buildAiSettingsHtml() {
         </select>
       </div>
     </div>
-  </div>`;
+  </details>`;
 }
 
 export function attachAiSettingsListeners(panel) {
   // Locked state: handled by wxe-locking.js (tooltip + click → license popup).
   if (panel.querySelector('.wxe-ai-settings-section--locked')) return;
 
-  const accordion = panel.querySelector('#wxe-ai-settings-accordion');
+  const section = panel.querySelector('#wxe-ai-settings-section');
   const body = panel.querySelector('#wxe-ai-settings-body');
-  if (!accordion || !body) return;
+  if (!section || !body) return;
 
   // Load current settings from server.
   loadAiSettings();
-
-  accordion.addEventListener('click', () => {
-    const expanded = accordion.getAttribute('aria-expanded') === 'true';
-    const next = !expanded;
-    accordion.setAttribute('aria-expanded', next ? 'true' : 'false');
-    body.hidden = !next;
-    const section = accordion.closest('.wxe-ai-settings-section');
-    if (section) section.classList.toggle('wxe-ai-settings-section--expanded', next);
-
-    // Collapse lang switcher when AI settings opens.
-    if (next) {
-      const lsAccordion = document.getElementById('wxe-lang-switcher-accordion');
-      const lsBody = document.getElementById('wxe-lang-switcher-body');
-      const lsSection = document.getElementById('wxe-lang-switcher-section');
-      if (lsAccordion && lsBody && lsSection) {
-        lsAccordion.setAttribute('aria-expanded', 'false');
-        lsBody.hidden = true;
-        lsSection.classList.remove('wxe-lang-switcher-section--expanded');
-      }
-    }
-  });
 
   // Autosave on field change.
   const provider = panel.querySelector('#wxe-ai-provider');
@@ -94,7 +73,10 @@ export function attachAiSettingsListeners(panel) {
   const apiKey = panel.querySelector('#wxe-ai-key');
   if (provider) provider.addEventListener('change', saveAiSettings);
   if (tone) tone.addEventListener('change', saveAiSettings);
-  if (apiKey) apiKey.addEventListener('change', saveAiSettings);
+  if (apiKey) {
+    apiKey.addEventListener('change', saveAiSettings);
+    apiKey.addEventListener('input', () => apiKey.removeAttribute('aria-invalid'));
+  }
 
   const testBtn = panel.querySelector('#wxe-ai-test-btn');
   if (testBtn) testBtn.addEventListener('click', testAiConnection);
@@ -274,17 +256,22 @@ async function testAiConnection() {
 
     const data = await resp.json();
 
+    const keyEl = document.getElementById('wxe-ai-key');
     if (resp.ok && data.success) {
       window.wxeBridge.aiConfigured = true;
       window.wxeBridge.aiVerified = true;
+      if (keyEl) keyEl.removeAttribute('aria-invalid');
       if (resultEl) { resultEl.textContent = m.aiTestSuccess || 'Valid'; resultEl.className = 'wxe-ai-test-result'; }
       const statusEl = document.getElementById('wxe-ai-settings-status');
       if (statusEl) statusEl.textContent = m.aiConfigured || 'Configured';
       refreshKeyRow(true, true);
     } else {
+      if (keyEl) keyEl.setAttribute('aria-invalid', 'true');
       if (resultEl) { resultEl.textContent = data.message || m.aiTestFailed || 'Invalid key'; resultEl.className = 'wxe-ai-test-result wxe-ai-test-result--error'; }
     }
   } catch (e) {
+    const keyEl = document.getElementById('wxe-ai-key');
+    if (keyEl) keyEl.setAttribute('aria-invalid', 'true');
     if (resultEl) { resultEl.textContent = m.aiTestFailed || 'Invalid key'; resultEl.className = 'wxe-ai-test-result wxe-ai-test-result--error'; }
   } finally {
     if (testBtn) testBtn.disabled = false;

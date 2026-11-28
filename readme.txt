@@ -4,7 +4,7 @@ Tags: wpml, multilingual, etch, gutenberg, translation
 Requires at least: 6.5
 Tested up to: 6.9.4
 Requires PHP: 8.1
-Stable tag: 1.2.10
+Stable tag: 1.2.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,15 @@ If the content you translate contains personal data of third parties, ensure you
 Encrypted via WordPress's `wp_encrypt()` on WP 6.8+, or stored as-is in the `wp_options` table on older WP versions. Either way, the key is admin-only — non-admin users with the `translate` capability cannot read or modify it via the panel or REST API.
 
 == Changelog ==
+
+= 1.2.11 =
+* Fix: neutral `color-mix()` tokens in the builder panel switched from `in oklch` to `in oklab` to prevent Chromium's pinkish tint on low-chroma mixes, and added `color-scheme: dark` so native `<select>` controls and scrollbars match the dark panel.
+* Fix: `interestfor` hint tooltips now gate anchor positioning (`inset: auto; margin: 0`) inside `@supports (position-area: block-end)` so browsers without CSS Anchor Positioning (such as Firefox) keep centered popover placement instead of stranding tooltips at `(0, 0)`, remain hoverable (WCAG 1.4.13), wire explicit `role="tooltip"` / `aria-describedby`, and only load the `interestfor` polyfill when native support is missing.
+* Fix: Language Switcher component dropdown now relies on the implicit anchor from `popovertarget` (avoiding global `anchor-name` collisions across multiple instances), uses logical `position-area: block-end span-inline-end` with full inline/block flip fallbacks inside `@supports`, and removes the broken top-layer `position: absolute; top: 100%` fallback.
+* Fix: replaced the `beforeunload` teardown listener with `pagehide` so back/forward cache (bfcache) restoration works when returning from WPML's Advanced Translation Editor.
+* Improvement: license and reload confirmation modals now use native `<dialog closedby="any">` with `.showModal()`, `::backdrop`, `overscroll-behavior: contain`, real `<form>` submission, Escape isolation, and a pointer-coordinate light-dismiss fallback for Safari.
+* Improvement: sidebar collapsible sections migrated to native exclusive `<details name="wxe-sidebar-tools">` with progressive `::details-content` / `interpolate-size` transitions and fallback exclusivity.
+* Improvement: full keyboard, screen-reader, and motion accessibility pass across the panel — `aria-label` on icon-only controls, `aria-hidden="true"` on decorative SVGs, `aria-pressed` / `aria-expanded` sync, keyboard-accessible locked sections, `:focus-within` / `(hover: none)` row actions, `<search>` + `<input type="search">`, `prefers-reduced-motion` and `forced-colors` support, semantic `<progress>` loading spinner, accessible copy feedback with fallback, scroll-driven fade hints on the pill bar, `content-visibility: auto` on long lists, logical RTL properties, and `URLSearchParams` query handling.
 
 = 1.2.10 =
 * Improvement: short labels keep their previous translation when lightly edited. WPML's reuse pass compares whole words and needs more than 50% in common, so button labels and headings rarely qualified ("Jetzt bewerben" → "Jetzt bewerben!" scores 35.7%) and held the whole translated page instead. After WPML's pass, a second pass pairs a new text with the removed text at the same position when their characters are at least 60% alike (97% for that example, 70% for "Mehr erfahren" → "Mehr lesen"). Real rewrites stay below it ("Über uns" → "Unser Team", 32%) and still keep the page at its previous version until translated.

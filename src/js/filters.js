@@ -28,17 +28,24 @@ export function syncTranslationShortcutState() {
   const pendingBtn = document.querySelector(".wxe-status-pill[data-translation='not_translated']");
   const doneBtn    = document.querySelector(".wxe-status-pill[data-translation='translated']");
 
-  if (pendingBtn) pendingBtn.classList.toggle("wxe-pill--active", allPending && !hasDone);
-  if (doneBtn)    doneBtn.classList.toggle("wxe-pill--active", hasDone && noPending);
+  const pendingActive = allPending && !hasDone;
+  const doneActive = hasDone && noPending;
+
+  if (pendingBtn) {
+    pendingBtn.classList.toggle("wxe-pill--active", pendingActive);
+    pendingBtn.setAttribute("aria-pressed", pendingActive ? "true" : "false");
+  }
+  if (doneBtn) {
+    doneBtn.classList.toggle("wxe-pill--active", doneActive);
+    doneBtn.setAttribute("aria-pressed", doneActive ? "true" : "false");
+  }
 }
 
 export function filterByStatus(status) {
   toggleSetItem(state.selectedStatusFilter, status);
 
-  // Update status filter visual state
-  document.querySelectorAll(".wxe-status-filter").forEach((pill) => {
-    pill.classList.toggle("wxe-status-filter--active", state.selectedStatusFilter.has(pill.dataset.status));
-  });
+  // Update status filter visual + ARIA state
+  syncStatusFilterPills();
 
   // Keep the Pending/Done shortcut in sync with the granular selection.
   syncTranslationShortcutState();
@@ -63,7 +70,9 @@ export function filterByStatus(status) {
  */
 export function syncStatusFilterPills() {
   document.querySelectorAll(".wxe-status-filter").forEach((pill) => {
-    pill.classList.toggle("wxe-status-filter--active", state.selectedStatusFilter.has(pill.dataset.status));
+    const active = state.selectedStatusFilter.has(pill.dataset.status);
+    pill.classList.toggle("wxe-status-filter--active", active);
+    pill.setAttribute("aria-pressed", active ? "true" : "false");
   });
 }
 
@@ -141,9 +150,7 @@ export function filterByTranslation(value) {
   }
 
   // Reflect the new selection on the granular pills.
-  document.querySelectorAll(".wxe-status-filter").forEach((pill) => {
-    pill.classList.toggle("wxe-status-filter--active", selected.has(pill.dataset.status));
-  });
+  syncStatusFilterPills();
 
   // Reflect on the shortcut buttons themselves.
   syncTranslationShortcutState();

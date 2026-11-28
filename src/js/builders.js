@@ -21,28 +21,29 @@ function aiLocked() {
   return mode === 'supporter';
 }
 
-const ICON_LOCK_MINI = '<svg class="wxe-ai-btn-lock" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+const ICON_LOCK_MINI = '<svg class="wxe-ai-btn-lock" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
 
 function sparkleBtn(langName) {
   if (aiLocked()) {
     const tooltip = 'Pro license required';
-    return `<button type="button" class="wxe-ai-btn wxe-ai-btn--locked" data-action="ai-locked" data-tooltip="${tooltip}"><span class="wxe-ai-btn-icon">${ICON_SPARKLE}</span><span class="wxe-ai-btn-icon wxe-ai-btn-icon--lock">${ICON_LOCK_MINI}</span></button>`;
+    return `<button type="button" class="wxe-ai-btn wxe-ai-btn--locked" data-action="ai-locked" data-tooltip="${tooltip}" aria-label="${tooltip}"><span class="wxe-ai-btn-icon">${ICON_SPARKLE}</span><span class="wxe-ai-btn-icon wxe-ai-btn-icon--lock">${ICON_LOCK_MINI}</span></button>`;
   }
   if (!aiAccessible()) return '';
   const dim = !aiBtn() ? ' wxe-ai-btn--dim' : '';
   const tooltip = langName ? `AI Translate to ${escapeHtml(langName)}` : 'AI Translate';
-  return `<button type="button" class="wxe-ai-btn${dim}" data-action="ai-translate" data-tooltip="${tooltip}">${ICON_SPARKLE}</button>`;
+  return `<button type="button" class="wxe-ai-btn${dim}" data-action="ai-translate" data-tooltip="${tooltip}" aria-label="${tooltip}">${ICON_SPARKLE}</button>`;
 }
 
 function translateAllBtn(postId, componentId) {
   if (aiLocked()) {
     const tooltip = 'Pro license required';
-    return `<button type="button" class="wxe-ai-btn wxe-ai-btn--locked" data-action="ai-locked" data-tooltip="${tooltip}"><span class="wxe-ai-btn-icon">${ICON_SPARKLE}</span><span class="wxe-ai-btn-icon wxe-ai-btn-icon--lock">${ICON_LOCK_MINI}</span></button>`;
+    return `<button type="button" class="wxe-ai-btn wxe-ai-btn--locked" data-action="ai-locked" data-tooltip="${tooltip}" aria-label="${tooltip}"><span class="wxe-ai-btn-icon">${ICON_SPARKLE}</span><span class="wxe-ai-btn-icon wxe-ai-btn-icon--lock">${ICON_LOCK_MINI}</span></button>`;
   }
   if (!aiAccessible()) return '';
   const dim = !aiBtn() ? ' wxe-ai-btn--dim' : '';
   const m = msg();
-  return `<button type="button" class="wxe-ai-btn wxe-ai-translate-all${dim}" data-action="ai-translate-all" data-post-id="${postId}"${componentId ? ` data-component-id="${componentId}"` : ''} data-tooltip="${escapeHtml(m.aiTranslateAllLangs || 'AI Translate all languages')}">${ICON_SPARKLE}</button>`;
+  const label = escapeHtml(m.aiTranslateAllLangs || 'AI Translate all languages');
+  return `<button type="button" class="wxe-ai-btn wxe-ai-translate-all${dim}" data-action="ai-translate-all" data-post-id="${postId}"${componentId ? ` data-component-id="${componentId}"` : ''} data-tooltip="${label}" aria-label="${label}">${ICON_SPARKLE}</button>`;
 }
 
 
@@ -92,10 +93,10 @@ export function buildPageStatus() {
     html += `
       <div class="wxe-component-lang-row" data-lang-code="${code}" data-status="${lang.status}">
         <div class="wxe-component-lang-info">
-          <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="${escapeHtml(lang.native_name)}" width="16" height="11" class="wxe-flag">
+          <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="" width="16" height="11" class="wxe-flag">
           <span class="wxe-component-lang-name">${escapeHtml(lang.native_name)}</span>
         </div>
-        <div class="wxe-row-actions">${sparkleBtn()}<button type="button" class="wxe-ate-btn" data-action="open-ate" data-tooltip="Translate in WPML">${ICON_ARROW}</button></div>
+        <div class="wxe-row-actions">${sparkleBtn(lang.native_name)}<button type="button" class="wxe-ate-btn" data-action="open-ate" data-tooltip="Translate in WPML" aria-label="Translate ${escapeHtml(lang.native_name)} in WPML">${ICON_ARROW}</button></div>
       </div>
     `;
   }
@@ -140,10 +141,10 @@ export function buildComponentsList() {
       cardsHtml += `
         <div class="wxe-component-lang-row" data-component-id="${component.id}" data-lang-code="${code}" data-status="${lang.status}">
           <div class="wxe-component-lang-info">
-            <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="${escapeHtml(lang.native_name)}" width="16" height="11" class="wxe-flag">
+            <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="" width="16" height="11" class="wxe-flag">
             <span class="wxe-component-lang-name">${escapeHtml(lang.native_name)}</span>
           </div>
-          <div class="wxe-row-actions">${sparkleBtn(lang.native_name)}<button type="button" class="wxe-ate-btn" data-action="open-ate" data-tooltip="Translate in WPML">${ICON_ARROW}</button></div>
+          <div class="wxe-row-actions">${sparkleBtn(lang.native_name)}<button type="button" class="wxe-ate-btn" data-action="open-ate" data-tooltip="Translate in WPML" aria-label="Translate ${escapeHtml(lang.native_name)} in WPML">${ICON_ARROW}</button></div>
         </div>
       `;
     }
@@ -185,10 +186,10 @@ export function buildItemCards(items, postTypeHint) {
       html += `
         <div class="wxe-item-lang-row" data-item-id="${item.id}" data-lang-code="${code}" data-post-type="${postTypeHint || ""}" data-status="${lang.status}">
           <div class="wxe-component-lang-info">
-            <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="${escapeHtml(lang.native_name)}" width="16" height="11" class="wxe-flag">
+            <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="" width="16" height="11" class="wxe-flag">
             <span class="wxe-component-lang-name">${escapeHtml(lang.native_name)}</span>
           </div>
-          <div class="wxe-row-actions">${sparkleBtn()}<button type="button" class="wxe-ate-btn" data-action="open-ate" data-tooltip="Translate in WPML">${ICON_ARROW}</button></div>
+          <div class="wxe-row-actions">${sparkleBtn(lang.native_name)}<button type="button" class="wxe-ate-btn" data-action="open-ate" data-tooltip="Translate in WPML" aria-label="Translate ${escapeHtml(lang.native_name)} in WPML">${ICON_ARROW}</button></div>
         </div>`;
     }
     html += `</div>`;
@@ -346,7 +347,7 @@ function buildLoopLangCards(loops) {
       cardsHtml += `
         <div class="wxe-component-lang-row wxe-loop-lang-row" data-loop-id="${escapeHtml(loop.id)}" data-lang-code="${code}" data-status="${status}" data-loop-name="${escapeHtml(loop.name)}">
           <div class="wxe-component-lang-info">
-            <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="${escapeHtml(lang.native_name)}" width="16" height="11" class="wxe-flag">
+            <img src="${escapeHtml(safeUrl(lang.flag_url))}" alt="" width="16" height="11" class="wxe-flag">
             <span class="wxe-component-lang-name">${escapeHtml(lang.native_name)}</span>
           </div>
           <div class="wxe-row-actions">${loopSparkleBtn(loop.id, code, lang.native_name)}</div>
@@ -363,14 +364,15 @@ function loopSparkleBtn(loopId, langCode, langName) {
   if (!aiAccessible()) return '';
   const dim = !aiBtn() ? ' wxe-ai-btn--dim' : '';
   const tooltip = langName ? `AI Translate to ${escapeHtml(langName)}` : 'AI Translate';
-  return `<button type="button" class="wxe-ai-btn${dim}" data-action="ai-translate-loop" data-loop-id="${escapeHtml(loopId)}" data-target-lang="${langCode}" data-tooltip="${tooltip}">${ICON_SPARKLE}</button>`;
+  return `<button type="button" class="wxe-ai-btn${dim}" data-action="ai-translate-loop" data-loop-id="${escapeHtml(loopId)}" data-target-lang="${langCode}" data-tooltip="${tooltip}" aria-label="${tooltip}">${ICON_SPARKLE}</button>`;
 }
 
 function loopTranslateAllBtn(loopId) {
   if (!aiAccessible()) return '';
   const m = msg();
   const dim = !aiBtn() ? ' wxe-ai-btn--dim' : '';
-  return `<button type="button" class="wxe-ai-btn wxe-ai-translate-all${dim}" data-action="ai-translate-loop-all" data-loop-id="${escapeHtml(loopId)}" data-tooltip="${escapeHtml(m.aiTranslateAllLangs || 'AI Translate all languages')}">${ICON_SPARKLE}</button>`;
+  const label = escapeHtml(m.aiTranslateAllLangs || 'AI Translate all languages');
+  return `<button type="button" class="wxe-ai-btn wxe-ai-translate-all${dim}" data-action="ai-translate-loop-all" data-loop-id="${escapeHtml(loopId)}" data-tooltip="${label}" aria-label="${label}">${ICON_SPARKLE}</button>`;
 }
 
 export function buildLoopCards(loops, showInfoCard = true) {
