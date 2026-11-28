@@ -13,10 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - uses: shivammathur/setup-php@v2
@@ -30,10 +32,52 @@ jobs:
       - name: Build distributions
         run: bash build-distributions.sh
 
+      - name: Extract release notes from readme.txt
+        id: notes
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          node -e '
+            const fs = require("fs");
+            const [ver, outPath] = process.argv.slice(1);
+            const readme = fs.readFileSync("readme.txt", "utf8").replace(/\r\n/g, "\n");
+            const changelog = readme.split(/^==\s*Changelog\s*==\s*$/m)[1] || "";
+            const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const re = new RegExp(`^=\\s*${escaped}\\s*=\\s*\\n([\\s\\S]*?)(?=^=\\s|^==\\s|$(?!\\n))`, "m");
+            const match = changelog.match(re);
+            if (match && match[1].trim()) {
+              fs.writeFileSync(outPath, match[1].trim() + "\n");
+            }
+          ' "$VERSION" "$NOTES_FILE"
+
+          if [ -s "$NOTES_FILE" ]; then
+            PREV_TAG="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+            if [ -n "$PREV_TAG" ]; then
+              printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' \
+                "$GITHUB_REPOSITORY" "$PREV_TAG" "$GITHUB_REF_NAME" >> "$NOTES_FILE"
+            fi
+            echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create release and upload assets
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/wpml-x-etch.zip
-            dist/readme.txt
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES_FILE: ${{ steps.notes.outputs.notes_file }}
+        run: |
+          if [ -n "$NOTES_FILE" ] && [ -s "$NOTES_FILE" ]; then
+            NOTES_ARGS=(--notes-file "$NOTES_FILE")
+          else
+            NOTES_ARGS=(--generate-notes)
+          fi
+
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            if [ -n "$NOTES_FILE" ] && [ -s "$NOTES_FILE" ]; then
+              gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
+            else
+              gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME"
+            fi
+            gh release upload "$GITHUB_REF_NAME" dist/wpml-x-etch.zip dist/readme.txt --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/wpml-x-etch.zip dist/readme.txt \
+              --title "$GITHUB_REF_NAME" "${NOTES_ARGS[@]}"
+          fi
