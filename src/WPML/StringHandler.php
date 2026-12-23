@@ -42,9 +42,10 @@ class StringHandler implements SubscriberInterface {
 	 *
 	 * Component names are internal identifiers, not user-facing content.
 	 * Same pattern WPML uses for wp_template/wp_template_part.
+	 * String packages arrive here too, as WPML_Package.
 	 */
-	public function exclude_wp_block_title( array $package, \WP_Post $post ): array {
-		if ( 'wp_block' === $post->post_type ) {
+	public function exclude_wp_block_title( array $package, mixed $post ): array {
+		if ( $post instanceof \WP_Post && 'wp_block' === $post->post_type ) {
 			unset( $package['contents']['title'] );
 		}
 		return $package;

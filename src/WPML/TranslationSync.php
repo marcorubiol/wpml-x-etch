@@ -38,7 +38,13 @@ class TranslationSync implements SubscriberInterface {
 			return;
 		}
 
-		$element_type = $data['element_type'] ?? 'post_post';
+		// WPML also fires this for terms, string packages and comments. Their IDs
+		// live in other tables and can equal the ID of an unrelated post.
+		$element_type = (string) ( $data['element_type'] ?? '' );
+		if ( ! str_starts_with( $element_type, 'post_' ) ) {
+			return;
+		}
+
 		$translations = apply_filters( 'wpml_get_element_translations', null, $data['trid'], $element_type );
 
 		if ( empty( $translations ) || ! is_array( $translations ) ) {

@@ -207,9 +207,14 @@ class MetaSync implements SubscriberInterface {
 		return $row && (int) $row->total > 0 && (int) $row->translated < (int) $row->total;
 	}
 
-	/** Make WPML's change detection ignore structural-only edits. */
-	public function filter_md5_content( string $content, \WP_Post $post ): string {
-		if ( ! $this->parser->has_etch_blocks( $post ) ) {
+	/**
+	 * Make WPML's change detection ignore structural-only edits.
+	 *
+	 * WPML also runs this filter for string packages, with a WPML_Package and
+	 * null content.
+	 */
+	public function filter_md5_content( mixed $content, mixed $post ): mixed {
+		if ( ! $post instanceof \WP_Post || ! $this->parser->has_etch_blocks( $post ) ) {
 			return $content;
 		}
 		return implode( '|', $this->parser->get_translatable_values( $post->ID ) );
