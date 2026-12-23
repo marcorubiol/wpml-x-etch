@@ -4,7 +4,7 @@ Tags: wpml, multilingual, etch, gutenberg, translation
 Requires at least: 6.5
 Tested up to: 6.9.4
 Requires PHP: 8.1
-Stable tag: 1.2.11
+Stable tag: 1.2.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,10 @@ If the content you translate contains personal data of third parties, ensure you
 Encrypted via WordPress's `wp_encrypt()` on WP 6.8+, or stored as-is in the `wp_options` table on older WP versions. Either way, the key is admin-only — non-admin users with the `translate` capability cannot read or modify it via the panel or REST API.
 
 == Changelog ==
+
+= 1.2.12 =
+* Fix: translating a category, tag or other term could delete the properties of an Etch component. WPML announces term translations through the same hook as posts, and the plugin read the term's ID as a post ID. When it matched a component's ID, that component lost its Etch meta, or its meta was copied onto an unrelated post. Only posts are synced now. Meta that was already deleted is not restored: recover the affected components from a backup.
+* Fix: sending a string package to translation (for example "ACF Options Values") failed with "Internal server error" and left the rest of the batch unsent. String packages now go through together with Etch content.
 
 = 1.2.11 =
 * Fix: neutral `color-mix()` tokens in the builder panel switched from `in oklch` to `in oklab` to prevent Chromium's pinkish tint on low-chroma mixes, and added `color-scheme: dark` so native `<select>` controls and scrollbars match the dark panel.
